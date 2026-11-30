@@ -1,0 +1,900 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark" />
+    <link rel="icon" href="data:," />
+    <title>ワークセレクト入力</title>
+    <style>
+      :root {
+        --bg: #0d1218;
+        --bg-soft: #131a22;
+        --card: #182130;
+        --card-edge: #2b3a4e;
+        --ink: #f2f6fa;
+        --ink-dim: #a9bccd;
+        --ink-faint: #7186a0;
+        --green: #1fae62;
+        --green-dark: #157a44;
+        --blue: #2b6de8;
+        --red: #e0483e;
+        --red-bg: #3a1d1c;
+        --red-edge: #a03a33;
+        --amber: #e8a13a;
+        --chip: #22314a;
+        --field: #0f1620;
+        --radius: 14px;
+        /* status colors (shared with the display board) */
+        --st-working: #2fe07a;
+        --st-done: #4f9cf9;
+        --st-warn: #ffb02e;
+        --st-over: #ff5a4e;
+        --st-stop: #ff3b30;
+      }
+      * { box-sizing: border-box; }
+      html, body { margin: 0; padding: 0; }
+      body {
+        background:
+          radial-gradient(120% 480px at 50% -80px, rgba(43,109,232,.16), transparent 70%),
+          var(--bg);
+        color: var(--ink);
+        font-family: "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Noto Sans JP", "Yu Gothic UI", "Yu Gothic", Meiryo, sans-serif;
+        -webkit-text-size-adjust: 100%;
+        padding-bottom: env(safe-area-inset-bottom);
+      }
+      button, select, input { font: inherit; color: inherit; }
+      button { cursor: pointer; }
+      button:disabled { cursor: not-allowed; opacity: .45; }
+
+      .wrap { max-width: 560px; margin: 0 auto; padding: 0 12px 40px; }
+
+      /* ===== Header ===== */
+      header.top {
+        position: sticky; top: 0; z-index: 20;
+        background: rgba(13,18,24,.96);
+        border-bottom: 1px solid var(--card-edge);
+        margin: 0 -12px; padding: 12px 12px 10px;
+      }
+      .top-row { display: flex; align-items: center; gap: 10px; }
+      h1 { font-size: 20px; margin: 0; letter-spacing: .02em; flex: 1; min-width: 0; }
+      .worker {
+        font-size: 17px; font-weight: 700; white-space: nowrap;
+        background: var(--chip); border: 1px solid var(--card-edge);
+        border-radius: 999px; padding: 8px 14px;
+      }
+      .worker.none { color: var(--amber); border-color: var(--amber); }
+      .top-meta { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
+      .updated { font-size: 13px; color: var(--ink-dim); flex: 1; }
+      .refresh-btn {
+        min-height: 44px; padding: 8px 16px; border-radius: 10px;
+        background: var(--bg-soft); border: 1px solid var(--card-edge);
+        color: var(--ink); font-size: 15px; font-weight: 700;
+      }
+
+      /* ===== Notices ===== */
+      .notice {
+        margin-top: 12px; border-radius: var(--radius); padding: 14px 16px;
+        font-size: 16px; line-height: 1.55; font-weight: 700;
+      }
+      .notice.error { background: var(--red-bg); border: 1px solid var(--red-edge); color: #ffd9d5; }
+      .notice.warn { background: #3a2d16; border: 1px solid #8a6420; color: #ffe1ae; }
+      .notice[hidden] { display: none; }
+
+      #toast {
+        margin-top: 12px; border-radius: var(--radius); padding: 14px 16px;
+        font-size: 18px; font-weight: 800; line-height: 1.4;
+        background: #123626; border: 1px solid var(--green-dark); color: #b9f4d2;
+      }
+      #toast.err { background: var(--red-bg); border-color: var(--red-edge); color: #ffd9d5; }
+      #toast[hidden] { display: none; }
+
+      .loading { text-align: center; color: var(--ink-dim); font-size: 17px; padding: 48px 0; }
+
+      /* ===== Stage cards (character-select style, stage color glow) ===== */
+      .card {
+        --stage: #5b7a99;
+        --stage-rgb: 91,122,153;
+        position: relative;
+        overflow: hidden;
+        background: linear-gradient(180deg, #1b2739, var(--card) 55%);
+        border: 2px solid rgba(var(--stage-rgb), .38);
+        border-radius: 18px; padding: 18px 16px; margin-top: 16px;
+        box-shadow: inset 0 1px 0 rgba(255,255,255,.06);
+      }
+      .card::before {
+        content: ""; position: absolute; left: 0; top: 14px; bottom: 14px; width: 5px;
+        border-radius: 0 4px 4px 0;
+        background: rgb(var(--stage-rgb));
+        box-shadow: 0 0 10px rgba(var(--stage-rgb), .8);
+      }
+      .card.working {
+        border-color: rgb(var(--stage-rgb));
+        box-shadow: 0 0 22px rgba(var(--stage-rgb), .45), 0 0 4px rgba(var(--stage-rgb), .6),
+          inset 0 0 22px rgba(var(--stage-rgb), .10), inset 0 1px 0 rgba(255,255,255,.08);
+        animation: cardPulse 2.6s ease-in-out infinite;
+      }
+      .card.done {
+        border-color: rgba(79,156,249,.75);
+        box-shadow: 0 0 14px rgba(79,156,249,.30), inset 0 1px 0 rgba(255,255,255,.06);
+      }
+      .card.done::before { background: var(--st-done); box-shadow: 0 0 10px rgba(79,156,249,.8); }
+      .card.interrupted {
+        background: var(--red-bg); border: 2px solid var(--st-stop);
+        box-shadow: 0 0 26px rgba(255,59,48,.55), inset 0 0 18px rgba(255,59,48,.18);
+        animation: cardBlink 1.1s steps(2, start) infinite;
+      }
+      .card.interrupted::before { background: var(--st-stop); box-shadow: 0 0 12px rgba(255,59,48,.9); }
+      /* HUD corner brackets */
+      .card { --corner: rgb(var(--stage-rgb)); }
+      .card.done { --corner: #4f9cf9; }
+      .card.interrupted { --corner: #ff3b30; }
+      .card::after {
+        content: ""; position: absolute; inset: 6px; pointer-events: none; opacity: .55;
+        background:
+          linear-gradient(var(--corner), var(--corner)) left top / 16px 2px,
+          linear-gradient(var(--corner), var(--corner)) left top / 2px 16px,
+          linear-gradient(var(--corner), var(--corner)) right top / 16px 2px,
+          linear-gradient(var(--corner), var(--corner)) right top / 2px 16px,
+          linear-gradient(var(--corner), var(--corner)) left bottom / 16px 2px,
+          linear-gradient(var(--corner), var(--corner)) left bottom / 2px 16px,
+          linear-gradient(var(--corner), var(--corner)) right bottom / 16px 2px,
+          linear-gradient(var(--corner), var(--corner)) right bottom / 2px 16px;
+        background-repeat: no-repeat;
+      }
+      @keyframes cardPulse {
+        0%, 100% { box-shadow: 0 0 16px rgba(var(--stage-rgb), .32), inset 0 0 18px rgba(var(--stage-rgb), .08), inset 0 1px 0 rgba(255,255,255,.08); }
+        50% { box-shadow: 0 0 28px rgba(var(--stage-rgb), .58), inset 0 0 26px rgba(var(--stage-rgb), .14), inset 0 1px 0 rgba(255,255,255,.08); }
+      }
+      @keyframes cardBlink {
+        0%, 100% { box-shadow: 0 0 30px rgba(255,59,48,.65), inset 0 0 20px rgba(255,59,48,.22); }
+        50% { box-shadow: 0 0 8px rgba(255,59,48,.25), inset 0 0 10px rgba(255,59,48,.08); }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .card.working, .card.interrupted { animation: none; }
+      }
+      /* ===== Stage motif & icon (original per-stage artwork) ===== */
+      .stage-motif {
+        position: absolute; right: -4px; top: 36px; width: 136px; height: 136px;
+        color: rgb(var(--stage-rgb)); opacity: .14; pointer-events: none;
+        filter: drop-shadow(0 0 16px rgba(var(--stage-rgb), .55));
+      }
+      .stage-motif svg { width: 100%; height: 100%; display: block; }
+      .card.working .stage-motif { opacity: .21; }
+      .card.done .stage-motif { color: var(--st-done); filter: drop-shadow(0 0 16px rgba(79,156,249,.55)); }
+      .card.interrupted .stage-motif { color: var(--st-stop); filter: drop-shadow(0 0 16px rgba(255,59,48,.55)); }
+      .card > *:not(.stage-motif) { position: relative; z-index: 1; }
+      .stage-icon {
+        width: 44px; height: 44px; flex: none; border-radius: 11px;
+        display: flex; align-items: center; justify-content: center;
+        color: rgb(var(--stage-rgb));
+        background: rgba(var(--stage-rgb), .16);
+        border: 1px solid rgba(var(--stage-rgb), .65);
+        box-shadow: 0 0 12px rgba(var(--stage-rgb), .4), inset 0 0 10px rgba(var(--stage-rgb), .18);
+      }
+      .stage-icon svg { width: 29px; height: 29px; display: block; }
+      .card.done .stage-icon {
+        color: var(--st-done); background: rgba(79,156,249,.16); border-color: rgba(79,156,249,.65);
+        box-shadow: 0 0 12px rgba(79,156,249,.4), inset 0 0 10px rgba(79,156,249,.18);
+      }
+      .card.interrupted .stage-icon {
+        color: #ff8a80; background: rgba(255,59,48,.14); border-color: rgba(255,59,48,.7);
+        box-shadow: 0 0 12px rgba(255,59,48,.45), inset 0 0 10px rgba(255,59,48,.18);
+      }
+
+      .card-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+      .stage-dot {
+        width: 14px; height: 14px; border-radius: 4px; flex: none;
+        background: rgb(var(--stage-rgb));
+        box-shadow: 0 0 10px rgba(var(--stage-rgb), .9), inset 0 0 0 2px rgba(255,255,255,.35);
+      }
+      .card.done .stage-dot { background: var(--st-done); box-shadow: 0 0 10px rgba(79,156,249,.9), inset 0 0 0 2px rgba(255,255,255,.35); }
+      .card.interrupted .stage-dot { background: var(--st-stop); box-shadow: 0 0 10px rgba(255,59,48,.9), inset 0 0 0 2px rgba(255,255,255,.35); }
+      .stage-name {
+        font-size: 22px; font-weight: 900; line-height: 1.3; letter-spacing: .02em;
+        text-shadow: 0 0 14px rgba(var(--stage-rgb), .45);
+      }
+      .card.done .stage-name { text-shadow: 0 0 14px rgba(79,156,249,.45); }
+      .card.interrupted .stage-name { text-shadow: 0 0 14px rgba(255,59,48,.5); }
+      .frame-badge {
+        font-size: 14px; font-weight: 800; color: #d9ecff;
+        background: rgba(var(--stage-rgb), .22);
+        border: 1px solid rgba(var(--stage-rgb), .65); border-radius: 8px; padding: 3px 10px;
+      }
+      .status-pill {
+        margin-left: auto; font-size: 15px; font-weight: 800;
+        border-radius: 999px; padding: 5px 13px; white-space: nowrap;
+      }
+      .status-pill.empty { background: #232f3f; color: var(--ink-dim); }
+      .status-pill.working { background: #0d2f1c; color: #7fe6ab; border: 1px solid var(--st-working); box-shadow: 0 0 10px rgba(47,224,122,.35); }
+      .status-pill.done { background: #16294d; color: #a9c6ff; border: 1px solid var(--st-done); box-shadow: 0 0 10px rgba(79,156,249,.35); }
+      .status-pill.interrupted { background: var(--st-stop); color: #fff; box-shadow: 0 0 12px rgba(255,59,48,.6); }
+
+      .work-line { font-size: 27px; font-weight: 800; letter-spacing: .01em; margin-top: 12px; line-height: 1.25; word-break: break-all; }
+      .work-line .dim { color: var(--ink-faint); font-size: 19px; font-weight: 700; }
+      .meta-line { font-size: 16px; color: var(--ink-dim); margin-top: 6px; line-height: 1.6; }
+      .meta-line strong { color: var(--ink); font-weight: 800; }
+
+      /* ===== Meter: big numbers + segmented bar ===== */
+      .meter-block { margin-top: 12px; }
+      .meter-nums { display: flex; align-items: flex-end; gap: 14px; }
+      .meter-main { display: flex; align-items: baseline; gap: 7px; min-width: 0; }
+      .meter-main .m-label { font-size: 15px; font-weight: 800; color: var(--ink-dim); letter-spacing: .1em; }
+      .meter-main .m-big {
+        font-size: 54px; font-weight: 900; line-height: .95; letter-spacing: .01em;
+        font-variant-numeric: tabular-nums;
+        text-shadow: 0 0 18px rgba(var(--stage-rgb), .5);
+      }
+      .meter-main .m-unit { font-size: 18px; font-weight: 800; color: var(--ink-dim); }
+      .meter-block.warn .m-big { color: var(--st-warn); text-shadow: 0 0 18px rgba(255,176,46,.5); }
+      .meter-block.over .m-big, .meter-block.stop .m-big { color: #ff8a80; text-shadow: 0 0 18px rgba(255,90,78,.55); }
+      .meter-facts { margin-left: auto; text-align: right; flex: none; }
+      .meter-facts .m-std { font-size: 15px; font-weight: 700; color: var(--ink-dim); }
+      .meter-facts .m-std strong { color: var(--ink); font-size: 20px; font-weight: 900; font-variant-numeric: tabular-nums; }
+      .meter-facts .m-remain { font-size: 22px; font-weight: 900; margin-top: 3px; font-variant-numeric: tabular-nums; }
+      .m-remain.ok { color: #7fe6ab; }
+      .m-remain.warn { color: var(--st-warn); }
+      .m-remain.over, .m-remain.stop { color: #ff9d96; }
+      .meter-bar { display: flex; gap: 3px; margin-top: 12px; }
+      .meter-bar i {
+        flex: 1; height: 22px; border-radius: 3px; transform: skewX(-14deg);
+        background: #101825; border: 1px solid rgba(120,150,180,.20);
+      }
+      .meter-bar i.on {
+        background: rgb(var(--stage-rgb)); border-color: transparent;
+        box-shadow: 0 0 8px rgba(var(--stage-rgb), .85), inset 0 1px 0 rgba(255,255,255,.4);
+      }
+      .meter-bar.warn i.on { background: var(--st-warn); box-shadow: 0 0 8px rgba(255,176,46,.85), inset 0 1px 0 rgba(255,255,255,.4); }
+      .meter-bar.over i.on { background: var(--st-over); box-shadow: 0 0 9px rgba(255,90,78,.9), inset 0 1px 0 rgba(255,255,255,.35); }
+      .meter-bar.stop i.on { background: var(--st-stop); box-shadow: 0 0 9px rgba(255,59,48,.9), inset 0 1px 0 rgba(255,255,255,.35); }
+      .meter-scale { display: flex; justify-content: space-between; font-size: 11px; font-weight: 700; color: var(--ink-faint); margin-top: 4px; letter-spacing: .06em; }
+      .progress-note { font-size: 14px; font-weight: 800; margin-top: 8px; }
+      .progress-note.ok { color: #7fe6ab; }
+      .progress-note.warn { color: var(--st-warn); }
+      .progress-note.over { color: #ff9d96; }
+      .auto-note {
+        margin-top: 10px; font-size: 15px; font-weight: 700; line-height: 1.5;
+        background: #3a2d16; border: 1px solid #8a6420; color: #ffe1ae;
+        border-radius: 10px; padding: 10px 12px;
+      }
+
+      /* ===== Buttons (stage / status colors with glow) ===== */
+      .btn {
+        display: flex; align-items: center; justify-content: center; gap: 10px;
+        width: 100%; min-height: 68px; border-radius: 14px;
+        font-size: 22px; font-weight: 900; letter-spacing: .03em;
+        border: 1px solid rgba(255,255,255,.25);
+        margin-top: 14px; padding: 12px;
+        text-shadow: 0 1px 2px rgba(0,0,0,.35);
+      }
+      .btn svg { width: 25px; height: 25px; flex: none; }
+      .btn-start svg { width: 27px; height: 27px; }
+      .btn-start {
+        background: linear-gradient(180deg, rgba(255,255,255,.22), rgba(255,255,255,0) 45%), rgb(var(--stage-rgb));
+        color: #fff;
+        box-shadow: 0 0 18px rgba(var(--stage-rgb), .55), inset 0 1px 0 rgba(255,255,255,.35);
+      }
+      .btn-start:active { filter: brightness(.85); }
+      .btn-done {
+        background: linear-gradient(180deg, rgba(255,255,255,.22), rgba(255,255,255,0) 45%), #2f6fd0;
+        color: #fff;
+        box-shadow: 0 0 16px rgba(79,156,249,.5), inset 0 1px 0 rgba(255,255,255,.35);
+      }
+      .btn-done:active { filter: brightness(.85); }
+      .btn-resume {
+        background: linear-gradient(180deg, rgba(255,255,255,.22), rgba(255,255,255,0) 45%), #159a4e;
+        color: #fff;
+        box-shadow: 0 0 16px rgba(47,224,122,.5), inset 0 1px 0 rgba(255,255,255,.35);
+      }
+      .btn-resume:active { filter: brightness(.85); }
+      .btn-refill {
+        background: linear-gradient(180deg, rgba(255,255,255,.22), rgba(255,255,255,0) 45%), rgb(var(--stage-rgb));
+        color: #fff; font-size: 20px; min-height: 60px; margin-top: 10px;
+        box-shadow: 0 0 16px rgba(var(--stage-rgb), .5), inset 0 1px 0 rgba(255,255,255,.35);
+      }
+      .btn-refill:active { filter: brightness(.85); }
+      .refill-note { font-size: 13px; color: var(--ink-dim); margin-top: 7px; text-align: center; }
+      .btn-row { display: flex; gap: 10px; }
+      .btn-row .btn { flex: 1; }
+      .btn-int {
+        background: rgba(255,59,48,.10); color: #ff9d96; border: 2px solid var(--st-stop);
+        font-size: 19px; text-shadow: none;
+        box-shadow: 0 0 12px rgba(255,59,48,.30);
+      }
+      .btn-int:active { background: var(--st-stop); color: #fff; }
+      .btn-undo {
+        display: block; margin: 12px auto 0; min-height: 48px; padding: 8px 22px;
+        background: transparent; border: 1px solid var(--ink-faint); border-radius: 10px;
+        color: var(--ink-dim); font-size: 16px; font-weight: 700;
+      }
+      .btn-clear {
+        display: block; margin: 10px auto 0; min-height: 44px; padding: 6px 18px;
+        background: transparent; border: none; color: var(--ink-faint);
+        font-size: 15px; font-weight: 700; text-decoration: underline;
+      }
+
+      /* ===== Candidate & manual input ===== */
+      .cand-label, .manual-label { font-size: 15px; font-weight: 800; color: var(--ink-dim); margin-top: 14px; letter-spacing: .05em; }
+      .cand-label::before, .manual-label::before {
+        content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 8px;
+        background: rgb(var(--stage-rgb)); box-shadow: 0 0 7px rgba(var(--stage-rgb), .85);
+      }
+      .cand-chip {
+        display: block; width: 100%; min-height: 60px; margin-top: 8px;
+        background: var(--chip); border: 2px solid rgba(var(--stage-rgb), .45); border-radius: 12px;
+        font-size: 21px; font-weight: 800; padding: 10px 14px; text-align: center;
+      }
+      .cand-chip.selected {
+        border-color: rgb(var(--stage-rgb));
+        background: rgba(var(--stage-rgb), .18); color: #eaf6ff;
+        box-shadow: 0 0 16px rgba(var(--stage-rgb), .5), inset 0 0 12px rgba(var(--stage-rgb), .15);
+      }
+      .cand-none { font-size: 15px; color: var(--ink-faint); margin-top: 8px; }
+      .selected-note { font-size: 16px; font-weight: 800; color: #bfe3ff; margin-top: 12px; text-shadow: 0 0 10px rgba(var(--stage-rgb), .5); }
+      .manual-grid { display: grid; grid-template-columns: 1fr 1fr 1.2fr; gap: 8px; margin-top: 8px; }
+      .manual-grid label { display: block; font-size: 13px; color: var(--ink-faint); font-weight: 700; margin-bottom: 4px; }
+      .manual-grid select, .manual-grid input {
+        width: 100%; min-height: 52px; background: var(--field);
+        border: 1px solid var(--card-edge); border-radius: 10px;
+        font-size: 18px; font-weight: 700; padding: 8px 10px;
+      }
+      .manual-grid input { -webkit-appearance: none; appearance: none; }
+
+      footer.note { margin-top: 22px; font-size: 13px; color: var(--ink-faint); line-height: 1.7; text-align: center; }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <header class="top">
+        <div class="top-row">
+          <h1>ワークセレクト入力</h1>
+          <div class="worker" id="workerLabel">作業者：―</div>
+        </div>
+        <div class="top-meta">
+          <div class="updated" id="updatedLabel">読み込み中…</div>
+          <button type="button" class="refresh-btn" id="refreshBtn">更新</button>
+        </div>
+      </header>
+
+      <div class="notice error" id="relayNotice" hidden>
+        書き込み中継（relay）が指定されていないため、ボタンは使えません。配布された専用URLから開いてください。
+      </div>
+      <div class="notice warn" id="loadError" hidden></div>
+      <div id="toast" role="status" aria-live="polite" hidden></div>
+
+      <main id="cards">
+        <p class="loading" id="loadingMsg">現在状況を読み込んでいます…</p>
+      </main>
+
+      <footer class="note">45秒ごとに現在状況を自動更新します。ショットは搭載完了で開始扱いのため、このページの対象外です。</footer>
+    </div>
+
+    <script>
+      (function () {
+        'use strict';
+
+        var SHEET_ID = '19ynCLcdM9WL8l0aKGczvLkvKMCwSfsdZoKNu2v3ENo0';
+        var SHEET_TAB = '現在状況';
+
+        var params = new URLSearchParams(location.search);
+        var WORKER = (params.get('w') || '').trim();
+        var KEY = (params.get('key') || '').trim();
+        var RELAY = (params.get('relay') || '').trim();
+        var canWrite = !!RELAY;
+
+        // row = index in gviz rows array (sheet row N -> index N-1)
+        // color / rgb = stage color from the display board's 6-color system
+        var STAGES = [
+          { code: 'pm',    name: 'エアブロー・塗装マスキング', frame: '',   row: 5, pred: 4, stdDefault: 15,   color: '#22b8e6', rgb: '34,184,230', icon: 'air' },
+          { code: 'booth', name: '塗装ブース',                 frame: '',   row: 6, pred: 5, stdDefault: null, color: '#b06ee8', rgb: '176,110,232', icon: 'spray' },
+          { code: 'oven',  name: '乾燥炉',                     frame: '',   row: 7, pred: 6, stdDefault: 45,   color: '#f08a1d', rgb: '240,138,29', icon: 'flame' },
+          { code: 'fin1',  name: '仕上げ・サブ組立',           frame: '枠1', row: 8, pred: 7, stdDefault: null, color: '#3ecf5f', rgb: '62,207,95', icon: 'buff' },
+          { code: 'fin2',  name: '仕上げ・サブ組立',           frame: '枠2', row: 9, pred: 7, stdDefault: null, color: '#3ecf5f', rgb: '62,207,95', icon: 'buff' }
+        ];
+
+        /* Original per-stage motifs (inline SVG, drawn for this page):
+           pm    = air nozzle + wind streaks AND a masking-tape roll with a peeling strip
+                   (the stage is two jobs: blow off shot balls / dust, then mask with tape)
+           booth = spray gun with paint droplets flying out (paint, not any game IP)
+           oven  = flame with an inner flame
+           fin   = buffing disc (仕上げ: sanding / buffing the machined surfaces clean)
+                   + impact wrench (サブ組立: bushings & parts fitted with air tools) */
+        var ICONS = {
+          air: '<svg viewBox="0 0 48 48" fill="currentColor" aria-hidden="true">' +
+            '<path d="M30.5 4.5l13.5 5.4-1.8 4.5-13.9-3.5z"/>' +
+            '<path d="M26.5 19.5h13M23.5 25.5h14.5" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" fill="none"/>' +
+            '<path fill-rule="evenodd" d="M15 20a11 11 0 1 0 0 22 11 11 0 0 0 0-22zm0 6.2a4.8 4.8 0 1 0 0 9.6 4.8 4.8 0 0 0 0-9.6z"/>' +
+            '<path d="M24.6 34.6c4.9.8 9.6-.1 13.3-2.5l1.2 4.7c-4.5 2.7-9.9 3.7-15.4 3z"/>' +
+            '</svg>',
+          spray: '<svg viewBox="0 0 48 48" fill="currentColor" aria-hidden="true">' +
+            '<path d="M9.5 6.5h12l-1.6 9H11z"/>' +
+            '<rect x="5" y="16" width="27" height="8" rx="2.5"/>' +
+            '<path d="M32 17.4l9.2 2.6-9.2 2.6z"/>' +
+            '<path d="M12 24h7.5l-1.3 13a2.6 2.6 0 0 1-2.6 2.4h-3.2A2.6 2.6 0 0 1 9.8 36.6z"/>' +
+            '<rect x="21.5" y="24" width="3.2" height="6.5" rx="1.6"/>' +
+            '<circle cx="44.2" cy="12.5" r="1.7"/><circle cx="46" cy="20" r="1.4"/><circle cx="44.2" cy="27.5" r="1.7"/><circle cx="41.6" cy="6.2" r="1.1"/><circle cx="41.6" cy="33.8" r="1.1"/>' +
+            '</svg>',
+          flame: '<svg viewBox="0 0 48 48" fill="currentColor" aria-hidden="true">' +
+            '<path d="M25.6 2.8c.7 6.3 2.8 9.7 5 13.2 2.6 4.1 5.4 7.6 5.4 13a12 12 0 1 1-24 0c0-3.5 1.3-6.5 3.1-9.1.4 2.1 1.4 3.8 3 5-.4-6.7 2.4-14.9 7.5-23.3z"/>' +
+            '<path d="M24 25.5c1.2 3.2 4.2 4.9 4.2 8.5a4.7 4.7 0 1 1-9.4 0c0-3.6 3-5.3 5.2-8.5z" fill="#ffffff" opacity=".38"/>' +
+            '</svg>',
+          buff: '<svg viewBox="0 0 48 48" fill="currentColor" aria-hidden="true">' +
+            '<path fill-rule="evenodd" d="M14.5 3a11.5 11.5 0 1 0 0 23 11.5 11.5 0 0 0 0-23zm0 7.3a4.2 4.2 0 1 0 0 8.4 4.2 4.2 0 0 0 0-8.4z"/>' +
+            '<path d="M14.5.4v2.4M.4 14.5h2.4M5.8 5.8L4.4 4.4M23.2 5.8l1.4-1.4" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" fill="none"/>' +
+            '<rect x="25" y="27" width="17" height="7" rx="2.2"/>' +
+            '<path d="M42 29h4.6v3.4H42z"/>' +
+            '<path d="M22.6 28.4h2.4v4.2h-2.4z"/>' +
+            '<path d="M28.5 34h7l1.5 10.6a2.2 2.2 0 0 1-2.2 2.4h-4.1a2.2 2.2 0 0 1-2.2-1.9z"/>' +
+            '<rect x="25.6" y="34" width="2.2" height="3.6" rx="1"/>' +
+            '</svg>'
+        };
+
+        /* Small icons inside action buttons */
+        var BICON = {
+          check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 12.8l5 5L19.5 6.8"/></svg>',
+          alert: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4.2L21.3 20H2.7z"/><path d="M12 10v4.2"/><circle cx="12" cy="17" r=".5" fill="currentColor" stroke="none"/></svg>',
+          play: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.2v13.6c0 .8.9 1.3 1.6.9l9.4-6.8c.6-.4.6-1.3 0-1.7L9.6 4.3c-.7-.5-1.6 0-1.6.9z"/></svg>',
+          drop: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.2S5.8 10 5.8 14a6.2 6.2 0 1 0 12.4 0C18.2 10 12 3.2 12 3.2z"/><path d="M12 11.2V17M9.1 14.1h5.8"/></svg>'
+        };
+
+        var sheetRows = null;        // raw gviz rows
+        var selections = {};         // code -> {model,kubun,kiban,source}
+        var manual = {};             // code -> {model,kubun,kiban}
+        var lastOp = {};             // code -> timestamp(ms) of last successful op
+        var sending = {};            // code -> bool
+        var lastLoadedAt = null;
+        var jsonpSeq = 0;
+
+        var cardsEl = document.getElementById('cards');
+        var toastEl = document.getElementById('toast');
+        var updatedEl = document.getElementById('updatedLabel');
+        var loadErrorEl = document.getElementById('loadError');
+        var toastTimer = null;
+
+        /* ---------- header ---------- */
+        var workerEl = document.getElementById('workerLabel');
+        if (WORKER) {
+          workerEl.textContent = '作業者：' + WORKER;
+        } else {
+          workerEl.textContent = '作業者：未指定';
+          workerEl.classList.add('none');
+        }
+        if (!canWrite) document.getElementById('relayNotice').hidden = false;
+
+        /* ---------- helpers ---------- */
+        function esc(s) {
+          return String(s == null ? '' : s)
+            .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;');
+        }
+        function pad2(n) { return (n < 10 ? '0' : '') + n; }
+        function nowHHMM() { var d = new Date(); return pad2(d.getHours()) + ':' + pad2(d.getMinutes()); }
+
+        function cellVal(row, idx) {
+          if (!row || !row.c) return '';
+          var c = row.c[idx];
+          if (!c) return '';
+          var v = (c.f !== undefined && c.f !== null && c.f !== '') ? c.f : c.v;
+          if (v === null || v === undefined) return '';
+          return String(v).trim();
+        }
+
+        // Parse one process row (cols: A工程 B枠 C機種 D区分 E機番 F作業 G作業者 H開始 I状態 J経過 K標準)
+        function parseRow(idx) {
+          var row = sheetRows ? sheetRows[idx] : null;
+          if (!row) return null;
+          var elapsedRaw = cellVal(row, 9);
+          var stdRaw = cellVal(row, 10);
+          return {
+            name: cellVal(row, 0),
+            frame: cellVal(row, 1),
+            model: cellVal(row, 2),
+            kubun: cellVal(row, 3),
+            kiban: cellVal(row, 4),
+            work: cellVal(row, 5),
+            worker: cellVal(row, 6),
+            start: cellVal(row, 7),
+            status: cellVal(row, 8),
+            elapsed: elapsedRaw === '' ? null : parseFloat(elapsedRaw),
+            std: stdRaw === '' ? null : parseFloat(stdRaw)
+          };
+        }
+
+        function elapsedFromStart(startStr) {
+          var m = /(\d{1,2}):(\d{2})/.exec(startStr || '');
+          if (!m) return null;
+          var now = new Date();
+          var start = new Date(now.getFullYear(), now.getMonth(), now.getDate(), +m[1], +m[2]);
+          var diff = Math.floor((now - start) / 60000);
+          if (diff < -60) diff += 24 * 60; // started before midnight
+          return diff < 0 ? 0 : diff;
+        }
+
+        function stageState(r) {
+          if (!r) return 'empty';
+          var hasWork = !!(r.model || r.kiban);
+          if (r.status.indexOf('中断') >= 0) return 'interrupted';
+          if (r.status.indexOf('完了') >= 0 || r.status.indexOf('終了') >= 0) return hasWork || r.status ? 'done' : 'empty';
+          if (hasWork) return 'working';
+          if (r.status) return 'working';
+          return 'empty';
+        }
+
+        function workLabel(w) {
+          var parts = [];
+          if (w.model) parts.push(w.model);
+          if (w.kubun && w.kubun !== '―') parts.push(w.kubun);
+          if (w.kiban) parts.push(w.kiban);
+          return parts.join(' ');
+        }
+
+        function showToast(msg, isErr) {
+          toastEl.textContent = msg;
+          toastEl.className = isErr ? 'err' : '';
+          toastEl.id = 'toast';
+          toastEl.hidden = false;
+          if (toastTimer) clearTimeout(toastTimer);
+          toastTimer = setTimeout(function () { toastEl.hidden = true; }, isErr ? 12000 : 8000);
+        }
+
+        /* ---------- JSONP ---------- */
+        function jsonp(url, timeoutMs, onOk, onErr) {
+          var cbName = 'wsCb_' + (++jsonpSeq) + '_' + Date.now();
+          var script = document.createElement('script');
+          var done = false;
+          var timer = setTimeout(function () {
+            if (done) return; done = true; cleanup();
+            onErr && onErr('timeout');
+          }, timeoutMs || 15000);
+          function cleanup() {
+            clearTimeout(timer);
+            try { delete window[cbName]; } catch (e) { window[cbName] = undefined; }
+            if (script.parentNode) script.parentNode.removeChild(script);
+          }
+          window[cbName] = function (data) {
+            if (done) return; done = true; cleanup();
+            onOk && onOk(data);
+          };
+          script.onerror = function () {
+            if (done) return; done = true; cleanup();
+            onErr && onErr('network');
+          };
+          var sep = url.indexOf('?') >= 0 ? '&' : '?';
+          script.src = url + sep + 'cb=' + encodeURIComponent(cbName);
+          document.body.appendChild(script);
+          return cbName;
+        }
+
+        /* ---------- sheet loading (gviz JSONP with responseHandler) ---------- */
+        function loadSheet() {
+          var cbName = 'wsSheet_' + (++jsonpSeq) + '_' + Date.now();
+          var script = document.createElement('script');
+          var done = false;
+          var timer = setTimeout(function () { fail('timeout'); }, 15000);
+          function cleanup() {
+            clearTimeout(timer);
+            try { delete window[cbName]; } catch (e) { window[cbName] = undefined; }
+            if (script.parentNode) script.parentNode.removeChild(script);
+          }
+          function fail() {
+            if (done) return; done = true; cleanup();
+            loadErrorEl.textContent = '現在状況を読み込めませんでした。通信状態を確認して「更新」を押してください。';
+            loadErrorEl.hidden = false;
+            var lm = document.getElementById('loadingMsg');
+            if (lm && !sheetRows) lm.textContent = '読み込みに失敗しました。';
+          }
+          window[cbName] = function (data) {
+            if (done) return; done = true; cleanup();
+            try {
+              sheetRows = (data && data.table && data.table.rows) || [];
+              lastLoadedAt = new Date();
+              loadErrorEl.hidden = true;
+              updatedEl.textContent = '最終更新 ' + nowHHMM() + '（45秒ごとに自動更新）';
+              render();
+            } catch (e) { fail(); }
+          };
+          script.onerror = fail;
+          var tqx = 'out:json;responseHandler:' + cbName;
+          script.src = 'https://docs.google.com/spreadsheets/d/' + SHEET_ID +
+            '/gviz/tq?tqx=' + encodeURIComponent(tqx) +
+            '&sheet=' + encodeURIComponent(SHEET_TAB) +
+            '&headers=0&_=' + Date.now();
+          document.body.appendChild(script);
+        }
+
+        /* ---------- relay calls ---------- */
+        function callRelay(stage, act, work) {
+          if (!canWrite || sending[stage.code]) return;
+          sending[stage.code] = true;
+          render();
+          var qs = new URLSearchParams();
+          qs.set('key', KEY);
+          qs.set('w', WORKER);
+          qs.set('st', stage.code);
+          qs.set('act', act);
+          if (work) {
+            qs.set('model', work.model || '');
+            qs.set('kubun', work.kubun || '');
+            qs.set('kiban', work.kiban || '');
+          }
+          jsonp(RELAY + (RELAY.indexOf('?') >= 0 ? '&' : '?') + qs.toString(), 20000,
+            function (resp) {
+              sending[stage.code] = false;
+              if (resp && resp.ok) {
+                lastOp[stage.code] = Date.now();
+                if (act === 'undo') delete lastOp[stage.code];
+                if (act === 'start') delete selections[stage.code];
+                showToast('記録しました ' + (resp.time || nowHHMM()), false);
+              } else {
+                showToast('記録できませんでした。もう一度押してください。', true);
+              }
+              loadSheet();
+              render();
+            },
+            function () {
+              sending[stage.code] = false;
+              showToast('中継へ届きませんでした。通信状態を確認してもう一度押してください。', true);
+              render();
+            });
+        }
+
+        /* ---------- meter parts ---------- */
+        // Big-number readout: elapsed / standard / remaining at a glance.
+        function meterBlock(ratio, elapsed, std, state) {
+          var cls = state === 'interrupted' ? ' stop' : (ratio >= 1 ? ' over' : (ratio >= 0.8 ? ' warn' : ''));
+          var remain = std - elapsed;
+          var remainCls = state === 'interrupted' ? 'stop' : (remain < 0 ? 'over' : (ratio >= 0.8 ? 'warn' : 'ok'));
+          var remainText;
+          if (remain > 0) remainText = '残り ' + Math.max(1, Math.round(remain)) + '分';
+          else if (remain < 0) remainText = Math.round(-remain) + '分 超過';
+          else remainText = '標準時間に到達';
+          var note = '';
+          if (state === 'working') {
+            if (ratio >= 1) {
+              note = '<div class="progress-note over">標準時間を ' + Math.round(elapsed - std) + '分 超過しています</div>';
+            } else if (ratio >= 0.8) {
+              note = '<div class="progress-note warn">標準時間が近づいています</div>';
+            } else {
+              note = '<div class="progress-note ok">標準時間内で順調です</div>';
+            }
+          }
+          var s = '<div class="meter-block' + cls + '">';
+          s += '<div class="meter-nums"><div class="meter-main"><span class="m-label">経過</span>' +
+            '<span class="m-big">' + Math.round(elapsed) + '</span><span class="m-unit">分</span></div>' +
+            '<div class="meter-facts"><div class="m-std">標準 <strong>' + Math.round(std) + '分</strong></div>' +
+            '<div class="m-remain ' + remainCls + '">' + remainText + '</div></div></div>';
+          s += meterBar(ratio, state, std) + note;
+          s += '</div>';
+          return s;
+        }
+
+        // Segmented meter bar (20 blocks) under the big-number readout.
+        function meterBar(ratio, state, std) {
+          var N = 20;
+          var frac = Math.min(1, Math.max(0, ratio));
+          var lit = Math.round(frac * N);
+          var cls = state === 'interrupted' ? ' stop' : (ratio >= 1 ? ' over' : (ratio >= 0.8 ? ' warn' : ''));
+          var s = '<div class="meter-bar' + cls + '" aria-hidden="true">';
+          for (var i = 0; i < N; i++) s += '<i class="' + (i < lit ? 'on' : '') + '"></i>';
+          s += '</div><div class="meter-scale"><span>0分</span><span>標準 ' + Math.round(std) + '分</span></div>';
+          return s;
+        }
+
+        /* ---------- rendering ---------- */
+        function render() {
+          if (!sheetRows) return;
+          var html = '';
+          STAGES.forEach(function (stage) {
+            html += renderCard(stage);
+          });
+          cardsEl.innerHTML = html;
+          bindCardEvents();
+        }
+
+        function renderCard(stage) {
+          var r = parseRow(stage.row);
+          var state = stageState(r);
+          var std = (r && r.std != null) ? r.std : stage.stdDefault;
+          var elapsed = r ? (r.elapsed != null ? r.elapsed : elapsedFromStart(r.start)) : null;
+          var busy = !!sending[stage.code];
+          var canUndo = canWrite && lastOp[stage.code] && (Date.now() - lastOp[stage.code] < 10 * 60 * 1000);
+          var undoBtn = canUndo ? '<button type="button" class="btn-undo" data-act="undo" data-stage="' + stage.code + '" ' + (busy ? 'disabled' : '') + '>取り消し（直前の操作）</button>' : '';
+
+          var pillClass = state, pillText = '';
+          if (state === 'empty') pillText = '空き';
+          else if (state === 'working') pillText = (r.status || '作業中');
+          else if (state === 'done') pillText = r.status || '完了';
+          else if (state === 'interrupted') pillText = '中断（不具合）';
+
+          var h = '<section class="card ' + state + '" style="--stage:' + stage.color + ';--stage-rgb:' + stage.rgb + '">';
+          h += '<div class="stage-motif" aria-hidden="true">' + ICONS[stage.icon] + '</div>';
+          h += '<div class="card-head"><span class="stage-icon" aria-hidden="true">' + ICONS[stage.icon] + '</span><span class="stage-name">' + esc(stage.name) + '</span>';
+          if (stage.frame) h += '<span class="frame-badge">' + esc(stage.frame) + '</span>';
+          h += '<span class="status-pill ' + pillClass + '">' + esc(pillText) + '</span></div>';
+
+          if (state === 'empty') {
+            h += renderEmptyBody(stage, busy);
+          } else {
+            // work present
+            var label = workLabel(r);
+            h += '<div class="work-line">' + (label ? esc(label) : '<span class="dim">ワーク未登録</span>') + '</div>';
+            var meta = [];
+            if (r.start && r.start !== '―') meta.push('開始 <strong>' + esc(r.start) + '</strong>');
+            if (elapsed != null) meta.push('経過 <strong>' + Math.round(elapsed) + '分</strong>');
+            if (std != null) meta.push('標準 ' + Math.round(std) + '分');
+            if (r.worker) meta.push('作業者 ' + esc(r.worker));
+
+            var hasMeter = (state === 'working' || state === 'interrupted') && std != null && elapsed != null;
+            if (hasMeter) {
+              var ratio = elapsed / std;
+              var metaSmall = [];
+              if (r.start && r.start !== '―') metaSmall.push('開始 <strong>' + esc(r.start) + '</strong>');
+              if (r.worker) metaSmall.push('作業者 ' + esc(r.worker));
+              if (metaSmall.length) h += '<div class="meta-line">' + metaSmall.join(' ・ ') + '</div>';
+              h += meterBlock(ratio, elapsed, std, state);
+            } else if (meta.length) {
+              h += '<div class="meta-line">' + meta.join(' ・ ') + '</div>';
+            }
+            if (stage.code === 'oven' && state === 'working' && std != null && elapsed != null && elapsed >= std) {
+              h += '<div class="auto-note">乾燥の目安（' + Math.round(std) + '分）を過ぎています。状態の確定は「完了」ボタンで記録してください。</div>';
+            }
+            if (state === 'interrupted') {
+              h += '<div class="auto-note">不具合で中断中です。再開できる状態になったら「再開」を押してください。</div>';
+            }
+
+            if (state === 'working') {
+              h += '<div class="btn-row">' +
+                '<button type="button" class="btn btn-done" data-act="done" data-stage="' + stage.code + '" ' + (!canWrite || busy ? 'disabled' : '') + '>' + (busy ? '送信中…' : BICON.check + '完了') + '</button>' +
+                '<button type="button" class="btn btn-int" data-act="int" data-stage="' + stage.code + '" ' + (!canWrite || busy ? 'disabled' : '') + '>' + BICON.alert + '中断（不具合）</button>' +
+                '</div>';
+              if (stage.code === 'booth') {
+                // Booth-only job: paint change / refill. Relay records it (act=refill) without changing stage state.
+                h += '<button type="button" class="btn btn-refill" data-act="refill" data-stage="' + stage.code + '" ' + (!canWrite || busy ? 'disabled' : '') + '>' + (busy ? '送信中…' : BICON.drop + '塗料交換・補充') + '</button>';
+                h += '<div class="refill-note">塗料を交換・補充したら押してください（作業の状態は変わりません）</div>';
+              }
+            } else if (state === 'interrupted') {
+              h += '<div class="btn-row">' +
+                '<button type="button" class="btn btn-resume" data-act="res" data-stage="' + stage.code + '" ' + (!canWrite || busy ? 'disabled' : '') + '>' + (busy ? '送信中…' : BICON.play + '再開') + '</button>' +
+                '<button type="button" class="btn btn-done" data-act="done" data-stage="' + stage.code + '" ' + (!canWrite || busy ? 'disabled' : '') + '>' + BICON.check + '完了</button>' +
+                '</div>';
+            }
+            h += undoBtn;
+          }
+          h += '</section>';
+          return h;
+        }
+
+        function renderEmptyBody(stage, busy) {
+          var pred = parseRow(stage.pred);
+          var candidate = null;
+          if (pred && (pred.status.indexOf('完了') >= 0 || pred.status.indexOf('終了') >= 0) && (pred.model || pred.kiban)) {
+            candidate = { model: pred.model || '', kubun: pred.kubun || '―', kiban: pred.kiban || '' };
+          }
+          var sel = selections[stage.code];
+          var man = manual[stage.code] || { model: '', kubun: '―', kiban: '' };
+
+          var h = '<div class="cand-label">次の候補（直前の工程で完了）</div>';
+          if (candidate) {
+            var isSel = sel && sel.source === 'cand';
+            h += '<button type="button" class="cand-chip' + (isSel ? ' selected' : '') + '" data-cand="' + stage.code + '">' + esc(workLabel(candidate)) + '</button>';
+          } else {
+            h += '<div class="cand-none">候補はありません</div>';
+          }
+
+          h += '<div class="manual-label">手入力（候補がないとき）</div>';
+          h += '<div class="manual-grid">' +
+            '<div><label for="m-model-' + stage.code + '">機種</label>' +
+            '<select id="m-model-' + stage.code + '" data-manual="' + stage.code + '" data-field="model">' +
+            '<option value="">選択</option>' +
+            ['HD', 'HM', 'WA', 'WD', 'GD'].map(function (m) {
+              return '<option value="' + m + '"' + (man.model === m ? ' selected' : '') + '>' + m + '</option>';
+            }).join('') +
+            '</select></div>' +
+            '<div><label for="m-kubun-' + stage.code + '">区分</label>' +
+            '<select id="m-kubun-' + stage.code + '" data-manual="' + stage.code + '" data-field="kubun">' +
+            ['F', 'R', '―'].map(function (k) {
+              return '<option value="' + k + '"' + (man.kubun === k ? ' selected' : '') + '>' + k + '</option>';
+            }).join('') +
+            '</select></div>' +
+            '<div><label for="m-kiban-' + stage.code + '">機番</label>' +
+            '<input id="m-kiban-' + stage.code + '" data-manual="' + stage.code + '" data-field="kiban" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="数字" value="' + esc(man.kiban) + '"></div>' +
+            '</div>';
+
+          // resolve effective selection: explicit candidate selection wins; else complete manual input
+          var effective = null;
+          if (sel && sel.source === 'cand') effective = sel;
+          else if (man.model && man.kiban) effective = { model: man.model, kubun: man.kubun || '―', kiban: man.kiban, source: 'manual' };
+
+          if (effective) {
+            h += '<div class="selected-note">開始するワーク：' + esc(workLabel(effective)) + '</div>';
+            h += '<button type="button" class="btn btn-start" data-act="start" data-stage="' + stage.code + '" ' + (!canWrite || busy ? 'disabled' : '') + '>' + (busy ? '送信中…' : ICONS[stage.icon] + '開始') + '</button>';
+            if (sel && sel.source === 'cand') {
+              h += '<button type="button" class="btn-clear" data-clear="' + stage.code + '">候補の選択をやめる</button>';
+            }
+          }
+          var canUndo = canWrite && lastOp[stage.code] && (Date.now() - lastOp[stage.code] < 10 * 60 * 1000);
+          if (canUndo) h += '<button type="button" class="btn-undo" data-act="undo" data-stage="' + stage.code + '" ' + (busy ? 'disabled' : '') + '>取り消し（直前の操作）</button>';
+          return h;
+        }
+
+        function stageByCode(code) {
+          for (var i = 0; i < STAGES.length; i++) if (STAGES[i].code === code) return STAGES[i];
+          return null;
+        }
+
+        function bindCardEvents() {
+          // action buttons
+          var btns = cardsEl.querySelectorAll('[data-act]');
+          Array.prototype.forEach.call(btns, function (btn) {
+            btn.addEventListener('click', function () {
+              var stage = stageByCode(btn.getAttribute('data-stage'));
+              var act = btn.getAttribute('data-act');
+              if (!stage) return;
+              if (act === 'start') {
+                var sel = selections[stage.code];
+                var man = manual[stage.code] || {};
+                var work = (sel && sel.source === 'cand') ? sel :
+                  (man.model && man.kiban) ? { model: man.model, kubun: man.kubun || '―', kiban: man.kiban } : null;
+                if (work) callRelay(stage, 'start', work);
+              } else {
+                var r = parseRow(stage.row);
+                var w = r ? { model: r.model || '', kubun: r.kubun || '', kiban: r.kiban || '' } : null;
+                callRelay(stage, act, w);
+              }
+            });
+          });
+          // candidate chips
+          var chips = cardsEl.querySelectorAll('[data-cand]');
+          Array.prototype.forEach.call(chips, function (chip) {
+            chip.addEventListener('click', function () {
+              var stage = stageByCode(chip.getAttribute('data-cand'));
+              if (!stage) return;
+              var pred = parseRow(stage.pred);
+              if (!pred) return;
+              selections[stage.code] = { model: pred.model || '', kubun: pred.kubun || '―', kiban: pred.kiban || '', source: 'cand' };
+              render();
+            });
+          });
+          // clear selection
+          var clears = cardsEl.querySelectorAll('[data-clear]');
+          Array.prototype.forEach.call(clears, function (btn) {
+            btn.addEventListener('click', function () {
+              delete selections[btn.getAttribute('data-clear')];
+              render();
+            });
+          });
+          // manual inputs
+          var fields = cardsEl.querySelectorAll('[data-manual]');
+          Array.prototype.forEach.call(fields, function (f) {
+            var evt = f.tagName === 'SELECT' ? 'change' : 'input';
+            f.addEventListener(evt, function () {
+              var code = f.getAttribute('data-manual');
+              var field = f.getAttribute('data-field');
+              if (!manual[code]) manual[code] = { model: '', kubun: '―', kiban: '' };
+              manual[code][field] = f.value.trim();
+              if (field === 'kiban') manual[code][field] = f.value.replace(/[^0-9]/g, '');
+              // typing manual input cancels candidate selection
+              if (selections[code] && selections[code].source === 'cand') delete selections[code];
+              // re-render only when completeness may have changed the start button,
+              // but avoid losing focus while typing the kiban:
+              if (f.tagName === 'SELECT' || (field === 'kiban' && manual[code][field].length >= 4)) {
+                render();
+                if (field === 'kiban') {
+                  var el = document.getElementById('m-kiban-' + code);
+                  if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); }
+                }
+              }
+            });
+          });
+        }
+
+        document.getElementById('refreshBtn').addEventListener('click', loadSheet);
+
+        loadSheet();
+        setInterval(loadSheet, 45000);
+        // tick every 30s: expire undo buttons and refresh elapsed/progress display
+        setInterval(function () { if (sheetRows) render(); }, 30000);
+      })();
+    </script>
+  </body>
+</html>
