@@ -209,8 +209,10 @@
       .status-pill.working { background: #0d2f1c; color: #7fe6ab; border: 1px solid var(--st-working); box-shadow: 0 0 10px rgba(47,224,122,.35); }
       .status-pill.done { background: #16294d; color: #a9c6ff; border: 1px solid var(--st-done); box-shadow: 0 0 10px rgba(79,156,249,.35); }
       .status-pill.interrupted { background: var(--st-stop); color: #fff; box-shadow: 0 0 12px rgba(255,59,48,.6); }
+      .status-pill.preset { background: #3a2d16; color: #ffe1ae; border: 1px solid var(--st-warn); box-shadow: 0 0 10px rgba(255,176,46,.35); }
 
       .work-line { font-size: 27px; font-weight: 800; letter-spacing: .01em; margin-top: 12px; line-height: 1.25; word-break: break-all; }
+      .work-line.big { font-size: 36px; }
       .work-line .dim { color: var(--ink-faint); font-size: 19px; font-weight: 700; }
       .meta-line { font-size: 16px; color: var(--ink-dim); margin-top: 6px; line-height: 1.6; }
       .meta-line strong { color: var(--ink); font-weight: 800; }
@@ -366,6 +368,8 @@
         <p class="loading" id="loadingMsg">現在状況を読み込んでいます…</p>
       </main>
 
+      <div id="presetArea"></div>
+
       <footer class="note">45秒ごとに現在状況を自動更新します。ショットは搭載完了で開始扱いのため、このページの対象外です。</footer>
     </div>
 
@@ -440,12 +444,15 @@
         var sheetRows = null;        // raw gviz rows
         var selections = {};         // code -> {model,kubun,kiban,source}
         var manual = {};             // code -> {model,kubun,kiban}
+        var presetSel = null;        // booth preset card: candidate selection
+        var presetManual = { model: '', kubun: '―', kiban: '' }; // booth preset card: manual input
         var lastOp = {};             // code -> timestamp(ms) of last successful op
         var sending = {};            // code -> bool
         var lastLoadedAt = null;
         var jsonpSeq = 0;
 
         var cardsEl = document.getElementById('cards');
+        var presetEl = document.getElementById('presetArea');
         var toastEl = document.getElementById('toast');
         var updatedEl = document.getElementById('updatedLabel');
         var loadErrorEl = document.getElementById('loadError');
@@ -514,6 +521,7 @@
           if (!r) return 'empty';
           var hasWork = !!(r.model || r.kiban);
           if (r.status.indexOf('中断') >= 0) return 'interrupted';
+          if (r.status.indexOf('設定済み') >= 0) return 'preset';
           if (r.status.indexOf('完了') >= 0 || r.status.indexOf('終了') >= 0) return hasWork || r.status ? 'done' : 'empty';
           if (hasWork) return 'working';
           if (r.status) return 'working';
@@ -624,6 +632,7 @@
                 lastOp[stage.code] = Date.now();
                 if (act === 'undo') delete lastOp[stage.code];
                 if (act === 'start') delete selections[stage.code];
+                if (act === 'preset') { presetSel = null; presetManual = { model: '', kubun: '―', kiban: '' }; }
                 showToast('記録しました ' + (resp.time || nowHHMM()), false);
               } else {
                 showToast('記録できませんでした。もう一度押してください。', true);
@@ -689,6 +698,10 @@
           });
           cardsEl.innerHTML = html;
           bindCardEvents();
+          if (presetEl) {
+            presetEl.innerHTML = renderPresetCard();
+            bindPresetEvents();
+          }
         }
 
         function renderCard(stage) {
@@ -702,6 +715,7 @@
 
           var pillClass = state, pillText = '';
           if (state === 'empty') pillText = '空き';
+          else if (state === 'preset') pillText = '設定済み';
           else if (state === 'working') pillText = (r.status || '作業中');
           else if (state === 'done') pillText = r.status || '完了';
           else if (state === 'interrupted') pillText = '中断（不具合）';
@@ -714,6 +728,9 @@
 
           if (state === 'empty') {
             h += renderEmptyBody(stage, busy);
+          } else if (state === 'preset') {
+            h += renderPresetBody(stage, r, busy);
+            h += undoBtn;
           } else {
             // work present
             var label = workLabel(r);
@@ -761,6 +778,16 @@
             h += undoBtn;
           }
           h += '</section>';
+          return h;
+        }
+
+        // 「設定済み」body: preset work shown big, only a 開始 button (no chips / manual input).
+        // The start handler sends the row's own model/kubun/kiban to the relay as-is.
+        function renderPresetBody(stage, r, busy) {
+          var label = workLabel(r);
+          var h = '<div class="work-line big">' + (label ? esc(label) : '<span class="dim">ワーク未登録</span>') + '</div>';
+          h += '<div class="meta-line">設定済みのワークです。機種・区分・機番を確認して「開始」を押してください。</div>';
+          h += '<button type="button" class="btn btn-start" data-act="start" data-stage="' + stage.code + '" ' + (!canWrite || busy ? 'disabled' : '') + '>' + (busy ? '送信中…' : ICONS[stage.icon] + '開始') + '</button>';
           return h;
         }
 
@@ -817,6 +844,117 @@
           return h;
         }
 
+        /* ---------- 塗装ブース 次ワーク設定カード (w=K10 のときだけ) ---------- */
+        function renderPresetCard() {
+          if (WORKER !== 'K10') return '';
+          var booth = stageByCode('booth');
+          var r = parseRow(booth.row);
+          var state = stageState(r);
+          var busy = !!sending['booth'];
+
+          var h = '<section class="card" style="--stage:#b06ee8;--stage-rgb:176,110,232">';
+          h += '<div class="stage-motif" aria-hidden="true">' + ICONS.spray + '</div>';
+          h += '<div class="card-head"><span class="stage-icon" aria-hidden="true">' + ICONS.spray + '</span><span class="stage-name">塗装ブース 次ワーク設定</span></div>';
+
+          if (state === 'working' || state === 'interrupted') {
+            h += '<div class="auto-note">塗装中は設定できません</div>';
+          } else if (state === 'preset') {
+            h += '<div class="cand-label">設定中のワーク</div>';
+            h += '<div class="work-line big">' + esc(workLabel(r)) + '</div>';
+            h += '<button type="button" class="btn btn-int" data-p-act="presetclear" ' + (!canWrite || busy ? 'disabled' : '') + '>' + (busy ? '送信中…' : '設定を取り消す') + '</button>';
+          } else {
+            // candidates: works completed at エアブロー・塗装マスキング (booth's predecessor row)
+            var pred = parseRow(booth.pred);
+            var candidate = null;
+            if (pred && (pred.status.indexOf('完了') >= 0 || pred.status.indexOf('終了') >= 0) && (pred.model || pred.kiban)) {
+              candidate = { model: pred.model || '', kubun: pred.kubun || '―', kiban: pred.kiban || '' };
+            }
+            h += '<div class="cand-label">次の候補（エアブロー・塗装マスキングで完了）</div>';
+            if (candidate) {
+              h += '<button type="button" class="cand-chip' + (presetSel ? ' selected' : '') + '" data-p-cand="1">' + esc(workLabel(candidate)) + '</button>';
+            } else {
+              h += '<div class="cand-none">候補はありません</div>';
+            }
+
+            h += '<div class="manual-label">手入力（候補がないとき）</div>';
+            h += '<div class="manual-grid">' +
+              '<div><label for="p-model">機種</label>' +
+              '<select id="p-model" data-pmanual="model">' +
+              '<option value="">選択</option>' +
+              ['HD', 'HM', 'WA', 'WD', 'GD'].map(function (m) {
+                return '<option value="' + m + '"' + (presetManual.model === m ? ' selected' : '') + '>' + m + '</option>';
+              }).join('') +
+              '</select></div>' +
+              '<div><label for="p-kubun">区分</label>' +
+              '<select id="p-kubun" data-pmanual="kubun">' +
+              ['F', 'R', '―'].map(function (k) {
+                return '<option value="' + k + '"' + (presetManual.kubun === k ? ' selected' : '') + '>' + k + '</option>';
+              }).join('') +
+              '</select></div>' +
+              '<div><label for="p-kiban">機番</label>' +
+              '<input id="p-kiban" data-pmanual="kiban" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="数字" value="' + esc(presetManual.kiban) + '"></div>' +
+              '</div>';
+
+            var effective = presetSel ? presetSel :
+              (presetManual.model && presetManual.kiban) ? { model: presetManual.model, kubun: presetManual.kubun || '―', kiban: presetManual.kiban } : null;
+            if (effective) {
+              h += '<div class="selected-note">設定するワーク：' + esc(workLabel(effective)) + '</div>';
+              h += '<button type="button" class="btn btn-start" data-p-act="preset" ' + (!canWrite || busy ? 'disabled' : '') + '>' + (busy ? '送信中…' : ICONS.spray + '設定する') + '</button>';
+              if (presetSel) h += '<button type="button" class="btn-clear" data-p-clear="1">候補の選択をやめる</button>';
+            }
+          }
+          h += '</section>';
+          return h;
+        }
+
+        function bindPresetEvents() {
+          if (!presetEl || WORKER !== 'K10') return;
+          var booth = stageByCode('booth');
+          var actBtns = presetEl.querySelectorAll('[data-p-act]');
+          Array.prototype.forEach.call(actBtns, function (btn) {
+            btn.addEventListener('click', function () {
+              var act = btn.getAttribute('data-p-act');
+              if (act === 'presetclear') {
+                callRelay(booth, 'presetclear');
+              } else if (act === 'preset') {
+                var work = presetSel ? presetSel :
+                  (presetManual.model && presetManual.kiban) ? { model: presetManual.model, kubun: presetManual.kubun || '―', kiban: presetManual.kiban } : null;
+                if (work) callRelay(booth, 'preset', work);
+              }
+            });
+          });
+          var chips = presetEl.querySelectorAll('[data-p-cand]');
+          Array.prototype.forEach.call(chips, function (chip) {
+            chip.addEventListener('click', function () {
+              var pred = parseRow(booth.pred);
+              if (!pred) return;
+              presetSel = { model: pred.model || '', kubun: pred.kubun || '―', kiban: pred.kiban || '', source: 'cand' };
+              render();
+            });
+          });
+          var clears = presetEl.querySelectorAll('[data-p-clear]');
+          Array.prototype.forEach.call(clears, function (btn) {
+            btn.addEventListener('click', function () { presetSel = null; render(); });
+          });
+          var fields = presetEl.querySelectorAll('[data-pmanual]');
+          Array.prototype.forEach.call(fields, function (f) {
+            var evt = f.tagName === 'SELECT' ? 'change' : 'input';
+            f.addEventListener(evt, function () {
+              var field = f.getAttribute('data-pmanual');
+              presetManual[field] = f.value.trim();
+              if (field === 'kiban') presetManual[field] = f.value.replace(/[^0-9]/g, '');
+              if (presetSel) presetSel = null;
+              if (f.tagName === 'SELECT' || (field === 'kiban' && presetManual[field].length >= 4)) {
+                render();
+                if (field === 'kiban') {
+                  var el = document.getElementById('p-kiban');
+                  if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); }
+                }
+              }
+            });
+          });
+        }
+
         function stageByCode(code) {
           for (var i = 0; i < STAGES.length; i++) if (STAGES[i].code === code) return STAGES[i];
           return null;
@@ -831,6 +969,12 @@
               var act = btn.getAttribute('data-act');
               if (!stage) return;
               if (act === 'start') {
+                var rowNow = parseRow(stage.row);
+                if (rowNow && stageState(rowNow) === 'preset') {
+                  // 設定済み: send the preset work values to the relay unchanged
+                  callRelay(stage, 'start', { model: rowNow.model || '', kubun: rowNow.kubun || '', kiban: rowNow.kiban || '' });
+                  return;
+                }
                 var sel = selections[stage.code];
                 var man = manual[stage.code] || {};
                 var work = (sel && sel.source === 'cand') ? sel :
