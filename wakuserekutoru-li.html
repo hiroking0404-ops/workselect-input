@@ -289,13 +289,6 @@
         box-shadow: 0 0 16px rgba(47,224,122,.5), inset 0 1px 0 rgba(255,255,255,.35);
       }
       .btn-resume:active { filter: brightness(.85); }
-      .btn-refill {
-        background: linear-gradient(180deg, rgba(255,255,255,.22), rgba(255,255,255,0) 45%), rgb(var(--stage-rgb));
-        color: #fff; font-size: 20px; min-height: 60px; margin-top: 10px;
-        box-shadow: 0 0 16px rgba(var(--stage-rgb), .5), inset 0 1px 0 rgba(255,255,255,.35);
-      }
-      .btn-refill:active { filter: brightness(.85); }
-      .refill-note { font-size: 13px; color: var(--ink-dim); margin-top: 7px; text-align: center; }
       .btn-row { display: flex; gap: 10px; }
       .btn-row .btn { flex: 1; }
       .btn-int {
@@ -397,6 +390,10 @@
           { code: 'fin1',  name: '仕上げ・サブ組立',           frame: '枠1', row: 8, pred: 7, stdDefault: null, color: '#3ecf5f', rgb: '62,207,95', icon: 'buff' },
           { code: 'fin2',  name: '仕上げ・サブ組立',           frame: '枠2', row: 9, pred: 7, stdDefault: null, color: '#3ecf5f', rgb: '62,207,95', icon: 'buff' }
         ];
+
+        // 塗料交換: 現在状況シート11行目 (rows index 10)。ワークを持たない工程で、
+        // 他の工程と同じ形式で状態・開始時刻・作業者が入る (中継の工程コード st=refill)。
+        var REFILL = { code: 'refill', name: '塗料交換', frame: '', row: 10, pred: null, stdDefault: null, color: '#b06ee8', rgb: '176,110,232', icon: 'spray' };
 
         /* Original per-stage motifs (inline SVG, drawn for this page):
            pm    = air nozzle + wind streaks AND a masking-tape roll with a peeling strip
@@ -614,8 +611,7 @@
         }
 
         /* ---------- relay calls ---------- */
-        // sendKey: sending-state key when it must differ from the stage code
-        // (the standalone refill card sends st=booth but tracks its own busy flag).
+        // sendKey: sending-state key when it must differ from the stage code.
         function callRelay(stage, act, work, sendKey) {
           var key = sendKey || stage.code;
           if (!canWrite || sending[key]) return;
@@ -635,8 +631,8 @@
             function (resp) {
               sending[key] = false;
               if (resp && resp.ok) {
-                // refill is record-only: it changes no stage state and offers no undo.
-                if (act !== 'refill') {
+                // 塗料交換には取り消しボタンを付けないので、lastOp は記録しない。
+                if (stage.code !== 'refill') {
                   lastOp[stage.code] = Date.now();
                   if (act === 'undo') delete lastOp[stage.code];
                 }
@@ -700,8 +696,8 @@
 
         /* ---------- rendering ---------- */
         function render() {
-          // The refill card needs no sheet data: render it even before the
-          // sheet loads (and if loading fails) so it is always available.
+          // The refill card renders even before the sheet loads (loading state);
+          // its buttons follow the refill row's state once data arrives.
           if (refillEl) {
             refillEl.innerHTML = renderRefillCard();
             bindRefillEvents();
@@ -862,29 +858,74 @@
         }
 
         /* ---------- 塗料交換カード (w=K12 と w=K10 のときだけ) ---------- */
-        // Standalone card, separate from the booth card. The refill is done after
-        // painting finishes, so it is unrelated to any work: the relay records
-        // only who pressed it and when (st=booth&act=refill, no model/kiban,
-        // no state change). Always pressable, whatever the booth is doing.
+        // 状態を持つ作業として扱う: 中継の工程コード st=refill を使い、
+        // 現在状況シート11行目に他の工程と同じ形式で状態・開始時刻・作業者が入る。
+        // ワークとは関係ないので機種・区分・機番は送らない。
+        // 説明文は置かず、見出しと状態に応じたボタンだけを表示する。
+        // 取り消しボタンは付けない。
+        function refillState(r) {
+          if (!r) return 'empty';
+          if (r.status.indexOf('中断') >= 0) return 'interrupted';
+          // 完了後は未開始に戻ったものとして扱う (行には「完了」が残り、次の開始で上書きされる)
+          if (r.status.indexOf('完了') >= 0 || r.status.indexOf('終了') >= 0) return 'done';
+          if (r.status || (r.start && r.start !== '―')) return 'working';
+          return 'empty';
+        }
+
         function renderRefillCard() {
           if (WORKER !== 'K12' && WORKER !== 'K10') return '';
           var busy = !!sending['refill'];
-          var h = '<section class="card" style="--stage:#b06ee8;--stage-rgb:176,110,232">';
+          var r = sheetRows ? parseRow(REFILL.row) : null;
+          var state = sheetRows ? refillState(r) : 'loading';
+          var cardCls = (state === 'working' || state === 'interrupted' || state === 'done') ? state : '';
+          var pillClass = state === 'working' || state === 'done' || state === 'interrupted' ? state : 'empty';
+          var pillText = '';
+          if (state === 'loading') pillText = '読み込み中';
+          else if (state === 'empty') pillText = '未開始';
+          else if (state === 'working') pillText = r.status || '作業中';
+          else if (state === 'done') pillText = r.status || '完了';
+          else if (state === 'interrupted') pillText = '中断（不具合）';
+
+          var h = '<section class="card ' + cardCls + '" style="--stage:' + REFILL.color + ';--stage-rgb:' + REFILL.rgb + '">';
           h += '<div class="stage-motif" aria-hidden="true">' + ICONS.spray + '</div>';
-          h += '<div class="card-head"><span class="stage-icon" aria-hidden="true">' + ICONS.spray + '</span><span class="stage-name">塗料交換</span></div>';
-          h += '<div class="meta-line">塗装が終わって塗料を交換・補充したら押してください。ワークとは関係なく、押した人と時刻だけを記録します（作業の状態は変わりません）。</div>';
-          h += '<button type="button" class="btn btn-refill" data-refill="1" ' + (!canWrite || busy ? 'disabled' : '') + '>' + (busy ? '送信中…' : BICON.drop + '塗料交換') + '</button>';
+          h += '<div class="card-head"><span class="stage-icon" aria-hidden="true">' + ICONS.spray + '</span><span class="stage-name">塗料交換</span>';
+          h += '<span class="status-pill ' + pillClass + '">' + esc(pillText) + '</span></div>';
+
+          if ((state === 'working' || state === 'interrupted') && r) {
+            var elapsed = r.elapsed != null ? r.elapsed : elapsedFromStart(r.start);
+            var meta = [];
+            if (r.start && r.start !== '―') meta.push('開始 <strong>' + esc(r.start) + '</strong>');
+            if (elapsed != null) meta.push('経過 <strong>' + Math.round(elapsed) + '分</strong>');
+            if (r.worker) meta.push('作業者 ' + esc(r.worker));
+            if (meta.length) h += '<div class="meta-line">' + meta.join(' ・ ') + '</div>';
+          }
+
+          if (state === 'loading') {
+            h += '<button type="button" class="btn btn-start" disabled>読み込み中…</button>';
+          } else if (state === 'empty' || state === 'done') {
+            h += '<button type="button" class="btn btn-start" data-r-act="start" ' + (!canWrite || busy ? 'disabled' : '') + '>' + (busy ? '送信中…' : ICONS.spray + '開始') + '</button>';
+          } else if (state === 'working') {
+            h += '<div class="btn-row">' +
+              '<button type="button" class="btn btn-done" data-r-act="done" ' + (!canWrite || busy ? 'disabled' : '') + '>' + (busy ? '送信中…' : BICON.check + '完了') + '</button>' +
+              '<button type="button" class="btn btn-int" data-r-act="int" ' + (!canWrite || busy ? 'disabled' : '') + '>' + BICON.alert + '中断（不具合）</button>' +
+              '</div>';
+          } else if (state === 'interrupted') {
+            h += '<div class="btn-row">' +
+              '<button type="button" class="btn btn-resume" data-r-act="res" ' + (!canWrite || busy ? 'disabled' : '') + '>' + (busy ? '送信中…' : BICON.play + '再開') + '</button>' +
+              '<button type="button" class="btn btn-done" data-r-act="done" ' + (!canWrite || busy ? 'disabled' : '') + '>' + BICON.check + '完了</button>' +
+              '</div>';
+          }
           h += '</section>';
           return h;
         }
 
         function bindRefillEvents() {
           if (!refillEl || (WORKER !== 'K12' && WORKER !== 'K10')) return;
-          var btns = refillEl.querySelectorAll('[data-refill]');
+          var btns = refillEl.querySelectorAll('[data-r-act]');
           Array.prototype.forEach.call(btns, function (btn) {
             btn.addEventListener('click', function () {
-              var booth = stageByCode('booth');
-              if (booth) callRelay(booth, 'refill', null, 'refill');
+              // st=refill で送る。機種・区分・機番は送らない (work=null)。
+              callRelay(REFILL, btn.getAttribute('data-r-act'), null);
             });
           });
         }
