@@ -210,6 +210,7 @@
       .status-pill.done { background: #16294d; color: #a9c6ff; border: 1px solid var(--st-done); box-shadow: 0 0 10px rgba(79,156,249,.35); }
       .status-pill.interrupted { background: var(--st-stop); color: #fff; box-shadow: 0 0 12px rgba(255,59,48,.6); }
       .status-pill.preset { background: #3a2d16; color: #ffe1ae; border: 1px solid var(--st-warn); box-shadow: 0 0 10px rgba(255,176,46,.35); }
+      .status-pill.fixing { background: #3a2d16; color: #ffe1ae; border: 1px solid var(--st-warn); box-shadow: 0 0 10px rgba(255,176,46,.35); }
 
       .work-line { font-size: 27px; font-weight: 800; letter-spacing: .01em; margin-top: 12px; line-height: 1.25; word-break: break-all; }
       .work-line.big { font-size: 36px; }
@@ -289,6 +290,12 @@
         box-shadow: 0 0 16px rgba(47,224,122,.5), inset 0 1px 0 rgba(255,255,255,.35);
       }
       .btn-resume:active { filter: brightness(.85); }
+      .btn-fix {
+        background: linear-gradient(180deg, rgba(255,255,255,.22), rgba(255,255,255,0) 45%), #d98a16;
+        color: #fff;
+        box-shadow: 0 0 16px rgba(255,176,46,.5), inset 0 1px 0 rgba(255,255,255,.35);
+      }
+      .btn-fix:active { filter: brightness(.85); }
       .btn-row { display: flex; gap: 10px; }
       .btn-row .btn { flex: 1; }
       .btn-int {
@@ -365,7 +372,7 @@
 
       <div id="presetArea"></div>
 
-      <footer class="note">45秒ごとに現在状況を自動更新します。ショットは搭載完了で開始扱いのため、このページの対象外です。</footer>
+      <footer class="note">45秒ごとに現在状況を自動更新します。ショットはショット搭載の完了で自動的に流れるため、このページの対象外です。</footer>
     </div>
 
     <script>
@@ -382,32 +389,50 @@
         var canWrite = !!RELAY;
 
         // row = index in gviz rows array (sheet row N -> index N-1)
-        // color / rgb = stage color from the display board's 6-color system
+        // btns = buttons shown while working (done / int / res / fix)
+        // candType / candRows = where the "next work" candidates come from
+        var SHOT_ROW = 5; // シート6行目: ショット (入力カードなし。エアブローの候補判定に使う)
         var STAGES = [
-          { code: 'pm',    name: 'エアブロー・塗装マスキング', frame: '',   row: 5, pred: 4, stdDefault: 15,   color: '#22b8e6', rgb: '34,184,230', icon: 'air' },
-          { code: 'booth', name: '塗装ブース',                 frame: '',   row: 6, pred: 5, stdDefault: null, color: '#b06ee8', rgb: '176,110,232', icon: 'spray' },
-          { code: 'oven',  name: '乾燥炉',                     frame: '',   row: 7, pred: 6, stdDefault: 45,   color: '#f08a1d', rgb: '240,138,29', icon: 'flame' },
-          { code: 'fin1',  name: '仕上げ・サブ組立',           frame: '枠1', row: 8, pred: 7, stdDefault: null, color: '#3ecf5f', rgb: '62,207,95', icon: 'buff' },
-          { code: 'fin2',  name: '仕上げ・サブ組立',           frame: '枠2', row: 9, pred: 7, stdDefault: null, color: '#3ecf5f', rgb: '62,207,95', icon: 'buff' }
+          { code: 'mask',  name: 'マスキング',         frame: '',   row: 3,  stdDefault: null, color: '#ecc94b', rgb: '236,201,75',  icon: 'tape',   btns: ['done', 'int', 'res'],        candType: 'queue', candLabel: '次の候補（搭載順キュー）' },
+          { code: 'load',  name: '搭載',               frame: '',   row: 4,  stdDefault: null, color: '#7f9bb3', rgb: '127,155,179', icon: 'hook',   btns: ['done', 'int', 'res'],        candType: 'done', candRows: [3],     candLabel: '次の候補（マスキングで完了）' },
+          { code: 'air',   name: 'エアブロー',         frame: '',   row: 6,  stdDefault: null, color: '#22b8e6', rgb: '34,184,230',  icon: 'airjet', btns: ['done'],                      candType: 'shot', candLabel: '次の候補（ショット完了／24分経過）' },
+          { code: 'pmask', name: '塗装マスキング',     frame: '',   row: 7,  stdDefault: null, color: '#f08ab0', rgb: '240,138,176', icon: 'tape',   btns: ['done'],                      candType: 'done', candRows: [6],     candLabel: '次の候補（エアブローで完了）' },
+          { code: 'booth', name: '塗装ブース',         frame: '',   row: 8,  pred: 7, stdDefault: null, color: '#b06ee8', rgb: '176,110,232', icon: 'spray', btns: ['done', 'int', 'res'],     candType: 'done', candRows: [7],     candLabel: '次の候補（塗装マスキングで完了）' },
+          { code: 'oven',  name: '乾燥炉',             frame: '',   row: 9,  stdDefault: 45,   color: '#f08a1d', rgb: '240,138,29',  icon: 'flame',  btns: [],                            candType: 'done', candRows: [8],     candLabel: '次の候補（塗装ブースで完了）' },
+          { code: 'fin1',  name: '仕上げ',             frame: '枠1', row: 10, stdDefault: null, color: '#3ecf5f', rgb: '62,207,95',   icon: 'buff',   btns: ['done', 'int', 'res', 'fix'], candType: 'done', candRows: [9],     candLabel: '次の候補（乾燥炉で完了）' },
+          { code: 'fin2',  name: '仕上げ',             frame: '枠2', row: 11, stdDefault: null, color: '#3ecf5f', rgb: '62,207,95',   icon: 'buff',   btns: ['done', 'int', 'res', 'fix'], candType: 'done', candRows: [9],     candLabel: '次の候補（乾燥炉で完了）' },
+          { code: 'sub',   name: 'サブ組立',           frame: '',   row: 12, stdDefault: null, color: '#9fb3c8', rgb: '159,179,200', icon: 'wrench', btns: ['done'],                      candType: 'done', candRows: [10, 11], candLabel: '次の候補（仕上げで完了）' },
+          { code: 'mod',   name: '改造（タッチアップ）', frame: '', row: 13, stdDefault: null, color: '#e85d9e', rgb: '232,93,158',  icon: 'brush',  btns: ['done'],                      candType: 'done', candRows: [12],    candLabel: '次の候補（サブ組立で完了）' }
         ];
 
-        // 塗料交換: 現在状況シート11行目 (rows index 10)。ワークを持たない工程で、
+        // 塗料交換: 現在状況シート15行目 (rows index 14)。ワークを持たない工程で、
         // 他の工程と同じ形式で状態・開始時刻・作業者が入る (中継の工程コード st=refill)。
-        var REFILL = { code: 'refill', name: '塗料交換', frame: '', row: 10, pred: null, stdDefault: null, color: '#b06ee8', rgb: '176,110,232', icon: 'spray' };
+        var REFILL = { code: 'refill', name: '塗料交換', frame: '', row: 14, pred: null, stdDefault: null, color: '#b06ee8', rgb: '176,110,232', icon: 'spray' };
 
         /* Original per-stage motifs (inline SVG, drawn for this page):
-           pm    = air nozzle + wind streaks AND a masking-tape roll with a peeling strip
-                   (the stage is two jobs: blow off shot balls / dust, then mask with tape)
-           booth = spray gun with paint droplets flying out (paint, not any game IP)
-           oven  = flame with an inner flame
-           fin   = buffing disc (仕上げ: sanding / buffing the machined surfaces clean)
-                   + impact wrench (サブ組立: bushings & parts fitted with air tools) */
+           tape   = masking-tape roll with a peeling strip (マスキング / 塗装マスキング)
+           hook   = crane hook under a hoist block (搭載: ワークを吊って台車へ)
+           airjet = blow gun with wind streaks (エアブロー: ショット玉・粉じんを吹き飛ばす)
+           spray  = spray gun with paint droplets flying out (塗装ブース / 塗料交換)
+           flame  = flame with an inner flame (乾燥炉)
+           buff   = buffing disc + impact wrench (仕上げ: 加工面を磨いて整える)
+           wrench = impact wrench (サブ組立: ブッシュ・部品の組み付け)
+           brush  = touch-up brush (改造: タッチアップの筆) */
         var ICONS = {
-          air: '<svg viewBox="0 0 48 48" fill="currentColor" aria-hidden="true">' +
-            '<path d="M30.5 4.5l13.5 5.4-1.8 4.5-13.9-3.5z"/>' +
-            '<path d="M26.5 19.5h13M23.5 25.5h14.5" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" fill="none"/>' +
-            '<path fill-rule="evenodd" d="M15 20a11 11 0 1 0 0 22 11 11 0 0 0 0-22zm0 6.2a4.8 4.8 0 1 0 0 9.6 4.8 4.8 0 0 0 0-9.6z"/>' +
-            '<path d="M24.6 34.6c4.9.8 9.6-.1 13.3-2.5l1.2 4.7c-4.5 2.7-9.9 3.7-15.4 3z"/>' +
+          tape: '<svg viewBox="0 0 48 48" fill="currentColor" aria-hidden="true">' +
+            '<path fill-rule="evenodd" d="M19 8a16 16 0 1 0 0 32 16 16 0 0 0 0-32zm0 9.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13z"/>' +
+            '<path d="M29.8 11.8c4.6-3.3 10.4-4.5 16-3.3l-1 5.1c-4.3-.9-8.7 0-12.3 2.5z"/>' +
+            '</svg>',
+          hook: '<svg viewBox="0 0 48 48" fill="currentColor" aria-hidden="true">' +
+            '<rect x="12" y="2.5" width="24" height="7.5" rx="2"/>' +
+            '<path d="M20.5 10h7v5h-7z"/>' +
+            '<path d="M24 15c3.9 0 6.2 2.7 6.2 6.4v5.4a8.4 8.4 0 1 1-16.8 0h5.6a2.9 2.9 0 1 0 2.9-2.9v-2.5c0-3.7.6-6.4 2.1-6.4z"/>' +
+            '</svg>',
+          airjet: '<svg viewBox="0 0 48 48" fill="currentColor" aria-hidden="true">' +
+            '<rect x="3" y="15" width="19" height="8" rx="2.5"/>' +
+            '<path d="M22 16.2l11 2.8-11 2.8z"/>' +
+            '<path d="M8 23h6.5l-1.2 13.2A2.8 2.8 0 0 1 10.5 39h-2A2.8 2.8 0 0 1 5.7 35.9z"/>' +
+            '<path d="M35 10.5h9M36.5 19h10M35 27.5h9" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" fill="none"/>' +
             '</svg>',
           spray: '<svg viewBox="0 0 48 48" fill="currentColor" aria-hidden="true">' +
             '<path d="M9.5 6.5h12l-1.6 9H11z"/>' +
@@ -429,6 +454,18 @@
             '<path d="M22.6 28.4h2.4v4.2h-2.4z"/>' +
             '<path d="M28.5 34h7l1.5 10.6a2.2 2.2 0 0 1-2.2 2.4h-4.1a2.2 2.2 0 0 1-2.2-1.9z"/>' +
             '<rect x="25.6" y="34" width="2.2" height="3.6" rx="1"/>' +
+            '</svg>',
+          wrench: '<svg viewBox="0 0 48 48" fill="currentColor" aria-hidden="true">' +
+            '<rect x="15" y="7" width="27" height="12" rx="3.5"/>' +
+            '<path d="M15 10.5H7.8a1.8 1.8 0 0 0-1.8 1.8v2.4a1.8 1.8 0 0 0 1.8 1.8H15z"/>' +
+            '<path d="M27 19h8.5l1.6 16.6a3 3 0 0 1-3 3.3h-4.4a3 3 0 0 1-3-2.7z"/>' +
+            '<rect x="24.5" y="39.5" width="15" height="5.5" rx="1.8"/>' +
+            '</svg>',
+          brush: '<svg viewBox="0 0 48 48" fill="currentColor" aria-hidden="true">' +
+            '<path d="M35.2 2.8c3.9.6 7.6 4.3 8.2 8.2L28.6 25.7l-8.7-8.7z"/>' +
+            '<path d="M19.9 17l8.7 8.7-3.7 3.7-8.7-8.7z"/>' +
+            '<path d="M16.2 20.7l8.7 8.7c-1.1 4.3-4.1 8.2-8.2 10.6-2.4 1.4-5.3 2-8.2 1.7.3-2.9 1.5-5.6 3.4-7.9z"/>' +
+            '<circle cx="40.5" cy="40.5" r="2.6"/>' +
             '</svg>'
         };
 
@@ -437,7 +474,8 @@
           check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 12.8l5 5L19.5 6.8"/></svg>',
           alert: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4.2L21.3 20H2.7z"/><path d="M12 10v4.2"/><circle cx="12" cy="17" r=".5" fill="currentColor" stroke="none"/></svg>',
           play: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.2v13.6c0 .8.9 1.3 1.6.9l9.4-6.8c.6-.4.6-1.3 0-1.7L9.6 4.3c-.7-.5-1.6 0-1.6.9z"/></svg>',
-          drop: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.2S5.8 10 5.8 14a6.2 6.2 0 1 0 12.4 0C18.2 10 12 3.2 12 3.2z"/><path d="M12 11.2V17M9.1 14.1h5.8"/></svg>'
+          drop: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.2S5.8 10 5.8 14a6.2 6.2 0 1 0 12.4 0C18.2 10 12 3.2 12 3.2z"/><path d="M12 11.2V17M9.1 14.1h5.8"/></svg>',
+          wrench: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>'
         };
 
         var sheetRows = null;        // raw gviz rows
@@ -521,11 +559,63 @@
           if (!r) return 'empty';
           var hasWork = !!(r.model || r.kiban);
           if (r.status.indexOf('中断') >= 0) return 'interrupted';
+          if (r.status.indexOf('修正') >= 0) return 'fixing';
           if (r.status.indexOf('設定済み') >= 0) return 'preset';
           if (r.status.indexOf('完了') >= 0 || r.status.indexOf('終了') >= 0) return hasWork || r.status ? 'done' : 'empty';
           if (hasWork) return 'working';
           if (r.status) return 'working';
           return 'empty';
+        }
+
+        /* ---------- candidates (次のワークの候補) ---------- */
+        // 搭載順キュー: 見出し=シート17行目、ヘッダー=19行目、項目=20〜26行目。
+        // 機種・区分・機番の列はヘッダー行の見出し文字から探す (見つからなければ C/D/E 列)。
+        function queueCandidates() {
+          var list = [];
+          if (!sheetRows) return list;
+          var ci = { model: 2, kubun: 3, kiban: 4 };
+          var header = sheetRows[18];
+          if (header && header.c) {
+            for (var i = 0; i < header.c.length; i++) {
+              var hv = cellVal(header, i);
+              if (hv.indexOf('機種') >= 0) ci.model = i;
+              else if (hv.indexOf('区分') >= 0) ci.kubun = i;
+              else if (hv.indexOf('機番') >= 0 || hv.indexOf('号機') >= 0) ci.kiban = i;
+            }
+          }
+          for (var rIdx = 19; rIdx <= 25; rIdx++) {
+            var row = sheetRows[rIdx];
+            if (!row) continue;
+            var model = cellVal(row, ci.model);
+            var kubun = cellVal(row, ci.kubun);
+            var kiban = cellVal(row, ci.kiban);
+            if (model || kiban) list.push({ model: model, kubun: kubun || '―', kiban: kiban });
+          }
+          return list;
+        }
+
+        function getCandidates(stage) {
+          var list = [];
+          if (!sheetRows) return list;
+          if (stage.candType === 'queue') return queueCandidates();
+          if (stage.candType === 'shot') {
+            // ショットのワークで、開始から24分以上たったもの / 状態に「完了」を含むもの
+            var sr = parseRow(SHOT_ROW);
+            if (sr && (sr.model || sr.kiban)) {
+              var el = sr.elapsed != null ? sr.elapsed : elapsedFromStart(sr.start);
+              if (sr.status.indexOf('完了') >= 0 || (el != null && el >= 24)) {
+                list.push({ model: sr.model || '', kubun: sr.kubun || '―', kiban: sr.kiban || '' });
+              }
+            }
+            return list;
+          }
+          (stage.candRows || []).forEach(function (idx) {
+            var pr = parseRow(idx);
+            if (pr && (pr.status.indexOf('完了') >= 0 || pr.status.indexOf('終了') >= 0) && (pr.model || pr.kiban)) {
+              list.push({ model: pr.model || '', kubun: pr.kubun || '―', kiban: pr.kiban || '' });
+            }
+          });
+          return list;
         }
 
         function workLabel(w) {
@@ -728,11 +818,12 @@
           var pillClass = state, pillText = '';
           if (state === 'empty') pillText = '空き';
           else if (state === 'preset') pillText = '設定済み';
+          else if (state === 'fixing') pillText = r.status || '修正中';
           else if (state === 'working') pillText = (r.status || '作業中');
           else if (state === 'done') pillText = r.status || '完了';
           else if (state === 'interrupted') pillText = '中断（不具合）';
 
-          var h = '<section class="card ' + state + '" style="--stage:' + stage.color + ';--stage-rgb:' + stage.rgb + '">';
+          var h = '<section class="card ' + (state === 'fixing' ? 'working' : state) + '" style="--stage:' + stage.color + ';--stage-rgb:' + stage.rgb + '">';
           h += '<div class="stage-motif" aria-hidden="true">' + ICONS[stage.icon] + '</div>';
           h += '<div class="card-head"><span class="stage-icon" aria-hidden="true">' + ICONS[stage.icon] + '</span><span class="stage-name">' + esc(stage.name) + '</span>';
           if (stage.frame) h += '<span class="frame-badge">' + esc(stage.frame) + '</span>';
@@ -753,7 +844,7 @@
             if (std != null) meta.push('標準 ' + Math.round(std) + '分');
             if (r.worker) meta.push('作業者 ' + esc(r.worker));
 
-            var hasMeter = (state === 'working' || state === 'interrupted') && std != null && elapsed != null;
+            var hasMeter = (state === 'working' || state === 'interrupted' || state === 'fixing') && std != null && elapsed != null;
             if (hasMeter) {
               var ratio = elapsed / std;
               var metaSmall = [];
@@ -772,20 +863,38 @@
                 ? '<div class="auto-note">不具合で中断中です。</div>'
                 : '<div class="auto-note">不具合で中断中です。再開できる状態になったら「再開」を押してください。</div>';
             }
+            if (state === 'fixing') {
+              h += '<div class="auto-note">修正中です。直し終わったら「再開」か「完了」を押してください。</div>';
+            }
 
             // The oven card has no action buttons while working / interrupted:
             // progress is display-only (auto-finishes on the board at the standard time).
+            // Buttons follow stage.btns: 完了 / 修正 (仕上げのみ) / 中断 / 再開。
             if (stage.code !== 'oven') {
+              var dis = (!canWrite || busy) ? ' disabled' : '';
+              var doneBtn = '<button type="button" class="btn btn-done" data-act="done" data-stage="' + stage.code + '"' + dis + '>' + (busy ? '送信中…' : BICON.check + '完了') + '</button>';
+              var intBtn = '<button type="button" class="btn btn-int" data-act="int" data-stage="' + stage.code + '"' + dis + '>' + BICON.alert + '中断（不具合）</button>';
+              var fixBtn = '<button type="button" class="btn btn-fix" data-act="fix" data-stage="' + stage.code + '"' + dis + '>' + (busy ? '送信中…' : BICON.wrench + '修正') + '</button>';
+              var resBtn = '<button type="button" class="btn btn-resume" data-act="res" data-stage="' + stage.code + '"' + dis + '>' + (busy ? '送信中…' : BICON.play + '再開') + '</button>';
+              var btns = stage.btns || ['done', 'int', 'res'];
               if (state === 'working') {
-                h += '<div class="btn-row">' +
-                  '<button type="button" class="btn btn-done" data-act="done" data-stage="' + stage.code + '" ' + (!canWrite || busy ? 'disabled' : '') + '>' + (busy ? '送信中…' : BICON.check + '完了') + '</button>' +
-                  '<button type="button" class="btn btn-int" data-act="int" data-stage="' + stage.code + '" ' + (!canWrite || busy ? 'disabled' : '') + '>' + BICON.alert + '中断（不具合）</button>' +
-                  '</div>';
-              } else if (state === 'interrupted') {
-                h += '<div class="btn-row">' +
-                  '<button type="button" class="btn btn-resume" data-act="res" data-stage="' + stage.code + '" ' + (!canWrite || busy ? 'disabled' : '') + '>' + (busy ? '送信中…' : BICON.play + '再開') + '</button>' +
-                  '<button type="button" class="btn btn-done" data-act="done" data-stage="' + stage.code + '" ' + (!canWrite || busy ? 'disabled' : '') + '>' + BICON.check + '完了</button>' +
-                  '</div>';
+                var hasFix = btns.indexOf('fix') >= 0;
+                var hasInt = btns.indexOf('int') >= 0;
+                if (hasFix) {
+                  h += '<div class="btn-row">' + doneBtn + fixBtn + '</div>';
+                  if (hasInt) h += intBtn;
+                } else if (hasInt) {
+                  h += '<div class="btn-row">' + doneBtn + intBtn + '</div>';
+                } else {
+                  h += doneBtn;
+                }
+              } else if (state === 'interrupted' || state === 'fixing') {
+                // 修正中は「再開」「完了」のみ。中断中も再開できる工程だけ「再開」を出す。
+                if (state === 'fixing' || btns.indexOf('res') >= 0) {
+                  h += '<div class="btn-row">' + resBtn + doneBtn + '</div>';
+                } else {
+                  h += doneBtn;
+                }
               }
             }
             h += undoBtn;
@@ -805,18 +914,16 @@
         }
 
         function renderEmptyBody(stage, busy) {
-          var pred = parseRow(stage.pred);
-          var candidate = null;
-          if (pred && (pred.status.indexOf('完了') >= 0 || pred.status.indexOf('終了') >= 0) && (pred.model || pred.kiban)) {
-            candidate = { model: pred.model || '', kubun: pred.kubun || '―', kiban: pred.kiban || '' };
-          }
+          var cands = getCandidates(stage);
           var sel = selections[stage.code];
           var man = manual[stage.code] || { model: '', kubun: '―', kiban: '' };
 
-          var h = '<div class="cand-label">次の候補（直前の工程で完了）</div>';
-          if (candidate) {
-            var isSel = sel && sel.source === 'cand';
-            h += '<button type="button" class="cand-chip' + (isSel ? ' selected' : '') + '" data-cand="' + stage.code + '">' + esc(workLabel(candidate)) + '</button>';
+          var h = '<div class="cand-label">' + esc(stage.candLabel || '次の候補') + '</div>';
+          if (cands.length) {
+            cands.forEach(function (cand, i) {
+              var isSel = sel && sel.source === 'cand' && sel.model === cand.model && sel.kubun === cand.kubun && sel.kiban === cand.kiban;
+              h += '<button type="button" class="cand-chip' + (isSel ? ' selected' : '') + '" data-cand="' + stage.code + '" data-idx="' + i + '">' + esc(workLabel(cand)) + '</button>';
+            });
           } else {
             h += '<div class="cand-none">候補はありません</div>';
           }
@@ -859,7 +966,7 @@
 
         /* ---------- 塗料交換カード (w=K12 と w=K10 のときだけ) ---------- */
         // 状態を持つ作業として扱う: 中継の工程コード st=refill を使い、
-        // 現在状況シート11行目に他の工程と同じ形式で状態・開始時刻・作業者が入る。
+        // 現在状況シート15行目に他の工程と同じ形式で状態・開始時刻・作業者が入る。
         // ワークとは関係ないので機種・区分・機番は送らない。
         // 説明文は置かず、見出しと状態に応じたボタンだけを表示する。
         // 取り消しボタンは付けない。
@@ -949,13 +1056,13 @@
             h += '<div class="work-line big">' + esc(workLabel(r)) + '</div>';
             h += '<button type="button" class="btn btn-int" data-p-act="presetclear" ' + (!canWrite || busy ? 'disabled' : '') + '>' + (busy ? '送信中…' : '設定を取り消す') + '</button>';
           } else {
-            // candidates: works completed at エアブロー・塗装マスキング (booth's predecessor row)
+            // candidates: works completed at 塗装マスキング (booth's predecessor row)
             var pred = parseRow(booth.pred);
             var candidate = null;
             if (pred && (pred.status.indexOf('完了') >= 0 || pred.status.indexOf('終了') >= 0) && (pred.model || pred.kiban)) {
               candidate = { model: pred.model || '', kubun: pred.kubun || '―', kiban: pred.kiban || '' };
             }
-            h += '<div class="cand-label">次の候補（エアブロー・塗装マスキングで完了）</div>';
+            h += '<div class="cand-label">次の候補（塗装マスキングで完了）</div>';
             if (candidate) {
               h += '<button type="button" class="cand-chip' + (presetSel ? ' selected' : '') + '" data-p-cand="1">' + esc(workLabel(candidate)) + '</button>';
             } else {
@@ -1079,9 +1186,10 @@
             chip.addEventListener('click', function () {
               var stage = stageByCode(chip.getAttribute('data-cand'));
               if (!stage) return;
-              var pred = parseRow(stage.pred);
-              if (!pred) return;
-              selections[stage.code] = { model: pred.model || '', kubun: pred.kubun || '―', kiban: pred.kiban || '', source: 'cand' };
+              var idx = parseInt(chip.getAttribute('data-idx'), 10) || 0;
+              var cand = getCandidates(stage)[idx];
+              if (!cand) return;
+              selections[stage.code] = { model: cand.model || '', kubun: cand.kubun || '―', kiban: cand.kiban || '', source: 'cand' };
               render();
             });
           });
