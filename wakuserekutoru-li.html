@@ -368,6 +368,8 @@
         <p class="loading" id="loadingMsg">現在状況を読み込んでいます…</p>
       </main>
 
+      <div id="refillArea"></div>
+
       <div id="presetArea"></div>
 
       <footer class="note">45秒ごとに現在状況を自動更新します。ショットは搭載完了で開始扱いのため、このページの対象外です。</footer>
@@ -452,6 +454,7 @@
         var jsonpSeq = 0;
 
         var cardsEl = document.getElementById('cards');
+        var refillEl = document.getElementById('refillArea');
         var presetEl = document.getElementById('presetArea');
         var toastEl = document.getElementById('toast');
         var updatedEl = document.getElementById('updatedLabel');
@@ -611,9 +614,12 @@
         }
 
         /* ---------- relay calls ---------- */
-        function callRelay(stage, act, work) {
-          if (!canWrite || sending[stage.code]) return;
-          sending[stage.code] = true;
+        // sendKey: sending-state key when it must differ from the stage code
+        // (the standalone refill card sends st=booth but tracks its own busy flag).
+        function callRelay(stage, act, work, sendKey) {
+          var key = sendKey || stage.code;
+          if (!canWrite || sending[key]) return;
+          sending[key] = true;
           render();
           var qs = new URLSearchParams();
           qs.set('key', KEY);
@@ -627,10 +633,13 @@
           }
           jsonp(RELAY + (RELAY.indexOf('?') >= 0 ? '&' : '?') + qs.toString(), 20000,
             function (resp) {
-              sending[stage.code] = false;
+              sending[key] = false;
               if (resp && resp.ok) {
-                lastOp[stage.code] = Date.now();
-                if (act === 'undo') delete lastOp[stage.code];
+                // refill is record-only: it changes no stage state and offers no undo.
+                if (act !== 'refill') {
+                  lastOp[stage.code] = Date.now();
+                  if (act === 'undo') delete lastOp[stage.code];
+                }
                 if (act === 'start') delete selections[stage.code];
                 if (act === 'preset') { presetSel = null; presetManual = { model: '', kubun: '―', kiban: '' }; }
                 showToast('記録しました ' + (resp.time || nowHHMM()), false);
@@ -641,7 +650,7 @@
               render();
             },
             function () {
-              sending[stage.code] = false;
+              sending[key] = false;
               showToast('中継へ届きませんでした。通信状態を確認してもう一度押してください。', true);
               render();
             });
@@ -691,6 +700,12 @@
 
         /* ---------- rendering ---------- */
         function render() {
+          // The refill card needs no sheet data: render it even before the
+          // sheet loads (and if loading fails) so it is always available.
+          if (refillEl) {
+            refillEl.innerHTML = renderRefillCard();
+            bindRefillEvents();
+          }
           if (!sheetRows) return;
           var html = '';
           STAGES.forEach(function (stage) {
@@ -711,7 +726,8 @@
           var elapsed = r ? (r.elapsed != null ? r.elapsed : elapsedFromStart(r.start)) : null;
           var busy = !!sending[stage.code];
           var canUndo = canWrite && lastOp[stage.code] && (Date.now() - lastOp[stage.code] < 10 * 60 * 1000);
-          var undoBtn = canUndo ? '<button type="button" class="btn-undo" data-act="undo" data-stage="' + stage.code + '" ' + (busy ? 'disabled' : '') + '>取り消し（直前の操作）</button>' : '';
+          // The oven card shows only the 開始 button: no 取り消し either.
+          var undoBtn = (canUndo && stage.code !== 'oven') ? '<button type="button" class="btn-undo" data-act="undo" data-stage="' + stage.code + '" ' + (busy ? 'disabled' : '') + '>取り消し（直前の操作）</button>' : '';
 
           var pillClass = state, pillText = '';
           if (state === 'empty') pillText = '空き';
@@ -753,27 +769,28 @@
               h += '<div class="meta-line">' + meta.join(' ・ ') + '</div>';
             }
             if (stage.code === 'oven' && state === 'working' && std != null && elapsed != null && elapsed >= std) {
-              h += '<div class="auto-note">乾燥の目安（' + Math.round(std) + '分）を過ぎています。状態の確定は「完了」ボタンで記録してください。</div>';
+              h += '<div class="auto-note">乾燥の目安（' + Math.round(std) + '分）を過ぎています。</div>';
             }
             if (state === 'interrupted') {
-              h += '<div class="auto-note">不具合で中断中です。再開できる状態になったら「再開」を押してください。</div>';
+              h += (stage.code === 'oven')
+                ? '<div class="auto-note">不具合で中断中です。</div>'
+                : '<div class="auto-note">不具合で中断中です。再開できる状態になったら「再開」を押してください。</div>';
             }
 
-            if (state === 'working') {
-              h += '<div class="btn-row">' +
-                '<button type="button" class="btn btn-done" data-act="done" data-stage="' + stage.code + '" ' + (!canWrite || busy ? 'disabled' : '') + '>' + (busy ? '送信中…' : BICON.check + '完了') + '</button>' +
-                '<button type="button" class="btn btn-int" data-act="int" data-stage="' + stage.code + '" ' + (!canWrite || busy ? 'disabled' : '') + '>' + BICON.alert + '中断（不具合）</button>' +
-                '</div>';
-              if (stage.code === 'booth') {
-                // Booth-only job: paint change / refill. Relay records it (act=refill) without changing stage state.
-                h += '<button type="button" class="btn btn-refill" data-act="refill" data-stage="' + stage.code + '" ' + (!canWrite || busy ? 'disabled' : '') + '>' + (busy ? '送信中…' : BICON.drop + '塗料交換・補充') + '</button>';
-                h += '<div class="refill-note">塗料を交換・補充したら押してください（作業の状態は変わりません）</div>';
+            // The oven card has no action buttons while working / interrupted:
+            // progress is display-only (auto-finishes on the board at the standard time).
+            if (stage.code !== 'oven') {
+              if (state === 'working') {
+                h += '<div class="btn-row">' +
+                  '<button type="button" class="btn btn-done" data-act="done" data-stage="' + stage.code + '" ' + (!canWrite || busy ? 'disabled' : '') + '>' + (busy ? '送信中…' : BICON.check + '完了') + '</button>' +
+                  '<button type="button" class="btn btn-int" data-act="int" data-stage="' + stage.code + '" ' + (!canWrite || busy ? 'disabled' : '') + '>' + BICON.alert + '中断（不具合）</button>' +
+                  '</div>';
+              } else if (state === 'interrupted') {
+                h += '<div class="btn-row">' +
+                  '<button type="button" class="btn btn-resume" data-act="res" data-stage="' + stage.code + '" ' + (!canWrite || busy ? 'disabled' : '') + '>' + (busy ? '送信中…' : BICON.play + '再開') + '</button>' +
+                  '<button type="button" class="btn btn-done" data-act="done" data-stage="' + stage.code + '" ' + (!canWrite || busy ? 'disabled' : '') + '>' + BICON.check + '完了</button>' +
+                  '</div>';
               }
-            } else if (state === 'interrupted') {
-              h += '<div class="btn-row">' +
-                '<button type="button" class="btn btn-resume" data-act="res" data-stage="' + stage.code + '" ' + (!canWrite || busy ? 'disabled' : '') + '>' + (busy ? '送信中…' : BICON.play + '再開') + '</button>' +
-                '<button type="button" class="btn btn-done" data-act="done" data-stage="' + stage.code + '" ' + (!canWrite || busy ? 'disabled' : '') + '>' + BICON.check + '完了</button>' +
-                '</div>';
             }
             h += undoBtn;
           }
@@ -840,8 +857,36 @@
             }
           }
           var canUndo = canWrite && lastOp[stage.code] && (Date.now() - lastOp[stage.code] < 10 * 60 * 1000);
-          if (canUndo) h += '<button type="button" class="btn-undo" data-act="undo" data-stage="' + stage.code + '" ' + (busy ? 'disabled' : '') + '>取り消し（直前の操作）</button>';
+          if (canUndo && stage.code !== 'oven') h += '<button type="button" class="btn-undo" data-act="undo" data-stage="' + stage.code + '" ' + (busy ? 'disabled' : '') + '>取り消し（直前の操作）</button>';
           return h;
+        }
+
+        /* ---------- 塗料交換カード (w=K12 と w=K10 のときだけ) ---------- */
+        // Standalone card, separate from the booth card. The refill is done after
+        // painting finishes, so it is unrelated to any work: the relay records
+        // only who pressed it and when (st=booth&act=refill, no model/kiban,
+        // no state change). Always pressable, whatever the booth is doing.
+        function renderRefillCard() {
+          if (WORKER !== 'K12' && WORKER !== 'K10') return '';
+          var busy = !!sending['refill'];
+          var h = '<section class="card" style="--stage:#b06ee8;--stage-rgb:176,110,232">';
+          h += '<div class="stage-motif" aria-hidden="true">' + ICONS.spray + '</div>';
+          h += '<div class="card-head"><span class="stage-icon" aria-hidden="true">' + ICONS.spray + '</span><span class="stage-name">塗料交換</span></div>';
+          h += '<div class="meta-line">塗装が終わって塗料を交換・補充したら押してください。ワークとは関係なく、押した人と時刻だけを記録します（作業の状態は変わりません）。</div>';
+          h += '<button type="button" class="btn btn-refill" data-refill="1" ' + (!canWrite || busy ? 'disabled' : '') + '>' + (busy ? '送信中…' : BICON.drop + '塗料交換') + '</button>';
+          h += '</section>';
+          return h;
+        }
+
+        function bindRefillEvents() {
+          if (!refillEl || (WORKER !== 'K12' && WORKER !== 'K10')) return;
+          var btns = refillEl.querySelectorAll('[data-refill]');
+          Array.prototype.forEach.call(btns, function (btn) {
+            btn.addEventListener('click', function () {
+              var booth = stageByCode('booth');
+              if (booth) callRelay(booth, 'refill', null, 'refill');
+            });
+          });
         }
 
         /* ---------- 塗装ブース 次ワーク設定カード (w=K10 のときだけ) ---------- */
@@ -1034,6 +1079,7 @@
 
         document.getElementById('refreshBtn').addEventListener('click', loadSheet);
 
+        render();
         loadSheet();
         setInterval(loadSheet, 45000);
         // tick every 30s: expire undo buttons and refresh elapsed/progress display
