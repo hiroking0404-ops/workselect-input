@@ -35,9 +35,7 @@
       * { box-sizing: border-box; }
       html, body { margin: 0; padding: 0; }
       body {
-        background:
-          radial-gradient(120% 480px at 50% -80px, rgba(43,109,232,.16), transparent 70%),
-          var(--bg);
+        background: var(--bg);
         color: var(--ink);
         font-family: "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Noto Sans JP", "Yu Gothic UI", "Yu Gothic", Meiryo, sans-serif;
         -webkit-text-size-adjust: 100%;
@@ -91,126 +89,42 @@
 
       .loading { text-align: center; color: var(--ink-dim); font-size: 17px; padding: 48px 0; }
 
-      /* ===== Stage cards (character-select style, stage color glow) ===== */
+      /* ===== Stage cards: flat, stage color only as a left accent ===== */
       .card {
         --stage: #5b7a99;
         --stage-rgb: 91,122,153;
-        position: relative;
-        overflow: hidden;
-        background: linear-gradient(180deg, #1b2739, var(--card) 55%);
-        border: 2px solid rgba(var(--stage-rgb), .38);
-        border-radius: 18px; padding: 18px 16px; margin-top: 16px;
-        box-shadow: inset 0 1px 0 rgba(255,255,255,.06);
+        background: var(--card);
+        border: 2px solid var(--card-edge);
+        border-left: 6px solid rgb(var(--stage-rgb));
+        border-radius: 14px; padding: 16px; margin-top: 14px;
       }
-      .card::before {
-        content: ""; position: absolute; left: 0; top: 14px; bottom: 14px; width: 5px;
-        border-radius: 0 4px 4px 0;
-        background: rgb(var(--stage-rgb));
-        box-shadow: 0 0 10px rgba(var(--stage-rgb), .8);
-      }
-      .card.working {
-        border-color: rgb(var(--stage-rgb));
-        box-shadow: 0 0 22px rgba(var(--stage-rgb), .45), 0 0 4px rgba(var(--stage-rgb), .6),
-          inset 0 0 22px rgba(var(--stage-rgb), .10), inset 0 1px 0 rgba(255,255,255,.08);
-        animation: cardPulse 2.6s ease-in-out infinite;
-      }
-      .card.done {
-        border-color: rgba(79,156,249,.75);
-        box-shadow: 0 0 14px rgba(79,156,249,.30), inset 0 1px 0 rgba(255,255,255,.06);
-      }
-      .card.done::before { background: var(--st-done); box-shadow: 0 0 10px rgba(79,156,249,.8); }
-      .card.interrupted {
-        background: var(--red-bg); border: 2px solid var(--st-stop);
-        box-shadow: 0 0 26px rgba(255,59,48,.55), inset 0 0 18px rgba(255,59,48,.18);
-        animation: cardBlink 1.1s steps(2, start) infinite;
-      }
-      .card.interrupted::before { background: var(--st-stop); box-shadow: 0 0 12px rgba(255,59,48,.9); }
-      /* HUD corner brackets */
-      .card { --corner: rgb(var(--stage-rgb)); }
-      .card.done { --corner: #4f9cf9; }
-      .card.interrupted { --corner: #ff3b30; }
-      .card::after {
-        content: ""; position: absolute; inset: 6px; pointer-events: none; opacity: .55;
-        background:
-          linear-gradient(var(--corner), var(--corner)) left top / 16px 2px,
-          linear-gradient(var(--corner), var(--corner)) left top / 2px 16px,
-          linear-gradient(var(--corner), var(--corner)) right top / 16px 2px,
-          linear-gradient(var(--corner), var(--corner)) right top / 2px 16px,
-          linear-gradient(var(--corner), var(--corner)) left bottom / 16px 2px,
-          linear-gradient(var(--corner), var(--corner)) left bottom / 2px 16px,
-          linear-gradient(var(--corner), var(--corner)) right bottom / 16px 2px,
-          linear-gradient(var(--corner), var(--corner)) right bottom / 2px 16px;
-        background-repeat: no-repeat;
-      }
-      @keyframes cardPulse {
-        0%, 100% { box-shadow: 0 0 16px rgba(var(--stage-rgb), .32), inset 0 0 18px rgba(var(--stage-rgb), .08), inset 0 1px 0 rgba(255,255,255,.08); }
-        50% { box-shadow: 0 0 28px rgba(var(--stage-rgb), .58), inset 0 0 26px rgba(var(--stage-rgb), .14), inset 0 1px 0 rgba(255,255,255,.08); }
-      }
-      @keyframes cardBlink {
-        0%, 100% { box-shadow: 0 0 30px rgba(255,59,48,.65), inset 0 0 20px rgba(255,59,48,.22); }
-        50% { box-shadow: 0 0 8px rgba(255,59,48,.25), inset 0 0 10px rgba(255,59,48,.08); }
-      }
-      @media (prefers-reduced-motion: reduce) {
-        .card.working, .card.interrupted { animation: none; }
-      }
-      /* ===== Stage motif & icon (original per-stage artwork) ===== */
-      .stage-motif {
-        position: absolute; right: -4px; top: 36px; width: 136px; height: 136px;
-        color: rgb(var(--stage-rgb)); opacity: .14; pointer-events: none;
-        filter: drop-shadow(0 0 16px rgba(var(--stage-rgb), .55));
-      }
-      .stage-motif svg { width: 100%; height: 100%; display: block; }
-      .card.working .stage-motif { opacity: .21; }
-      .card.done .stage-motif { color: var(--st-done); filter: drop-shadow(0 0 16px rgba(79,156,249,.55)); }
-      .card.interrupted .stage-motif { color: var(--st-stop); filter: drop-shadow(0 0 16px rgba(255,59,48,.55)); }
-      .card > *:not(.stage-motif) { position: relative; z-index: 1; }
-      .stage-icon {
-        width: 44px; height: 44px; flex: none; border-radius: 11px;
-        display: flex; align-items: center; justify-content: center;
-        color: rgb(var(--stage-rgb));
-        background: rgba(var(--stage-rgb), .16);
-        border: 1px solid rgba(var(--stage-rgb), .65);
-        box-shadow: 0 0 12px rgba(var(--stage-rgb), .4), inset 0 0 10px rgba(var(--stage-rgb), .18);
-      }
-      .stage-icon svg { width: 29px; height: 29px; display: block; }
-      .card.done .stage-icon {
-        color: var(--st-done); background: rgba(79,156,249,.16); border-color: rgba(79,156,249,.65);
-        box-shadow: 0 0 12px rgba(79,156,249,.4), inset 0 0 10px rgba(79,156,249,.18);
-      }
-      .card.interrupted .stage-icon {
-        color: #ff8a80; background: rgba(255,59,48,.14); border-color: rgba(255,59,48,.7);
-        box-shadow: 0 0 12px rgba(255,59,48,.45), inset 0 0 10px rgba(255,59,48,.18);
-      }
+      .card.working { border-color: rgb(var(--stage-rgb)); }
+      .card.done { border-color: rgba(79,156,249,.6); border-left-color: var(--st-done); }
+      .card.interrupted { background: var(--red-bg); border-color: var(--st-stop); }
 
       .card-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
       .stage-dot {
-        width: 14px; height: 14px; border-radius: 4px; flex: none;
+        width: 16px; height: 16px; border-radius: 50%; flex: none;
         background: rgb(var(--stage-rgb));
-        box-shadow: 0 0 10px rgba(var(--stage-rgb), .9), inset 0 0 0 2px rgba(255,255,255,.35);
       }
-      .card.done .stage-dot { background: var(--st-done); box-shadow: 0 0 10px rgba(79,156,249,.9), inset 0 0 0 2px rgba(255,255,255,.35); }
-      .card.interrupted .stage-dot { background: var(--st-stop); box-shadow: 0 0 10px rgba(255,59,48,.9), inset 0 0 0 2px rgba(255,255,255,.35); }
-      .stage-name {
-        font-size: 22px; font-weight: 900; line-height: 1.3; letter-spacing: .02em;
-        text-shadow: 0 0 14px rgba(var(--stage-rgb), .45);
-      }
-      .card.done .stage-name { text-shadow: 0 0 14px rgba(79,156,249,.45); }
-      .card.interrupted .stage-name { text-shadow: 0 0 14px rgba(255,59,48,.5); }
+      .card.done .stage-dot { background: var(--st-done); }
+      .card.interrupted .stage-dot { background: var(--st-stop); }
+      .stage-name { font-size: 24px; font-weight: 900; line-height: 1.3; letter-spacing: .02em; }
       .frame-badge {
         font-size: 14px; font-weight: 800; color: #d9ecff;
         background: rgba(var(--stage-rgb), .22);
         border: 1px solid rgba(var(--stage-rgb), .65); border-radius: 8px; padding: 3px 10px;
       }
       .status-pill {
-        margin-left: auto; font-size: 15px; font-weight: 800;
-        border-radius: 999px; padding: 5px 13px; white-space: nowrap;
+        margin-left: auto; font-size: 16px; font-weight: 800;
+        border-radius: 999px; padding: 6px 14px; white-space: nowrap;
       }
       .status-pill.empty { background: #232f3f; color: var(--ink-dim); }
-      .status-pill.working { background: #0d2f1c; color: #7fe6ab; border: 1px solid var(--st-working); box-shadow: 0 0 10px rgba(47,224,122,.35); }
-      .status-pill.done { background: #16294d; color: #a9c6ff; border: 1px solid var(--st-done); box-shadow: 0 0 10px rgba(79,156,249,.35); }
-      .status-pill.interrupted { background: var(--st-stop); color: #fff; box-shadow: 0 0 12px rgba(255,59,48,.6); }
-      .status-pill.preset { background: #3a2d16; color: #ffe1ae; border: 1px solid var(--st-warn); box-shadow: 0 0 10px rgba(255,176,46,.35); }
-      .status-pill.fixing { background: #3a2d16; color: #ffe1ae; border: 1px solid var(--st-warn); box-shadow: 0 0 10px rgba(255,176,46,.35); }
+      .status-pill.working { background: #0d2f1c; color: #7fe6ab; border: 1px solid var(--st-working); }
+      .status-pill.done { background: #16294d; color: #a9c6ff; border: 1px solid var(--st-done); }
+      .status-pill.interrupted { background: var(--st-stop); color: #fff; }
+      .status-pill.preset { background: #3a2d16; color: #ffe1ae; border: 1px solid var(--st-warn); }
+      .status-pill.fixing { background: #3a2d16; color: #ffe1ae; border: 1px solid var(--st-warn); }
 
       .work-line { font-size: 27px; font-weight: 800; letter-spacing: .01em; margin-top: 12px; line-height: 1.25; word-break: break-all; }
       .work-line.big { font-size: 36px; }
@@ -218,19 +132,18 @@
       .meta-line { font-size: 16px; color: var(--ink-dim); margin-top: 6px; line-height: 1.6; }
       .meta-line strong { color: var(--ink); font-weight: 800; }
 
-      /* ===== Meter: big numbers + segmented bar ===== */
+      /* ===== Meter: elapsed / remaining at a glance ===== */
       .meter-block { margin-top: 12px; }
       .meter-nums { display: flex; align-items: flex-end; gap: 14px; }
       .meter-main { display: flex; align-items: baseline; gap: 7px; min-width: 0; }
       .meter-main .m-label { font-size: 15px; font-weight: 800; color: var(--ink-dim); letter-spacing: .1em; }
       .meter-main .m-big {
-        font-size: 54px; font-weight: 900; line-height: .95; letter-spacing: .01em;
+        font-size: 52px; font-weight: 900; line-height: .95;
         font-variant-numeric: tabular-nums;
-        text-shadow: 0 0 18px rgba(var(--stage-rgb), .5);
       }
       .meter-main .m-unit { font-size: 18px; font-weight: 800; color: var(--ink-dim); }
-      .meter-block.warn .m-big { color: var(--st-warn); text-shadow: 0 0 18px rgba(255,176,46,.5); }
-      .meter-block.over .m-big, .meter-block.stop .m-big { color: #ff8a80; text-shadow: 0 0 18px rgba(255,90,78,.55); }
+      .meter-block.warn .m-big { color: var(--st-warn); }
+      .meter-block.over .m-big, .meter-block.stop .m-big { color: #ff8a80; }
       .meter-facts { margin-left: auto; text-align: right; flex: none; }
       .meter-facts .m-std { font-size: 15px; font-weight: 700; color: var(--ink-dim); }
       .meter-facts .m-std strong { color: var(--ink); font-size: 20px; font-weight: 900; font-variant-numeric: tabular-nums; }
@@ -238,111 +151,70 @@
       .m-remain.ok { color: #7fe6ab; }
       .m-remain.warn { color: var(--st-warn); }
       .m-remain.over, .m-remain.stop { color: #ff9d96; }
-      .meter-bar { display: flex; gap: 3px; margin-top: 12px; }
-      .meter-bar i {
-        flex: 1; height: 22px; border-radius: 3px; transform: skewX(-14deg);
-        background: #101825; border: 1px solid rgba(120,150,180,.20);
-      }
-      .meter-bar i.on {
-        background: rgb(var(--stage-rgb)); border-color: transparent;
-        box-shadow: 0 0 8px rgba(var(--stage-rgb), .85), inset 0 1px 0 rgba(255,255,255,.4);
-      }
-      .meter-bar.warn i.on { background: var(--st-warn); box-shadow: 0 0 8px rgba(255,176,46,.85), inset 0 1px 0 rgba(255,255,255,.4); }
-      .meter-bar.over i.on { background: var(--st-over); box-shadow: 0 0 9px rgba(255,90,78,.9), inset 0 1px 0 rgba(255,255,255,.35); }
-      .meter-bar.stop i.on { background: var(--st-stop); box-shadow: 0 0 9px rgba(255,59,48,.9), inset 0 1px 0 rgba(255,255,255,.35); }
-      .meter-scale { display: flex; justify-content: space-between; font-size: 11px; font-weight: 700; color: var(--ink-faint); margin-top: 4px; letter-spacing: .06em; }
-      .progress-note { font-size: 14px; font-weight: 800; margin-top: 8px; }
-      .progress-note.ok { color: #7fe6ab; }
-      .progress-note.warn { color: var(--st-warn); }
-      .progress-note.over { color: #ff9d96; }
+      .meter-bar { height: 10px; border-radius: 5px; background: #101825; margin-top: 12px; overflow: hidden; }
+      .meter-bar i { display: block; height: 100%; background: rgb(var(--stage-rgb)); }
+      .meter-bar.warn i { background: var(--st-warn); }
+      .meter-bar.over i { background: var(--st-over); }
+      .meter-bar.stop i { background: var(--st-stop); }
       .auto-note {
-        margin-top: 10px; font-size: 15px; font-weight: 700; line-height: 1.5;
+        margin-top: 12px; font-size: 16px; font-weight: 700; line-height: 1.5;
         background: #3a2d16; border: 1px solid #8a6420; color: #ffe1ae;
-        border-radius: 10px; padding: 10px 12px;
+        border-radius: 10px; padding: 12px;
       }
 
-      /* ===== Buttons (stage / status colors with glow) ===== */
+      /* ===== Buttons: one big primary action; secondaries stacked below, never side by side ===== */
       .btn {
         display: flex; align-items: center; justify-content: center; gap: 10px;
-        width: 100%; min-height: 68px; border-radius: 14px;
-        font-size: 22px; font-weight: 900; letter-spacing: .03em;
+        width: 100%; min-height: 84px; border-radius: 14px;
+        font-size: 26px; font-weight: 900; letter-spacing: .03em;
         border: 1px solid rgba(255,255,255,.25);
         margin-top: 14px; padding: 12px;
-        text-shadow: 0 1px 2px rgba(0,0,0,.35);
       }
-      .btn svg { width: 25px; height: 25px; flex: none; }
-      .btn-start svg { width: 27px; height: 27px; }
-      .btn-start {
-        background: linear-gradient(180deg, rgba(255,255,255,.22), rgba(255,255,255,0) 45%), rgb(var(--stage-rgb));
-        color: #fff;
-        box-shadow: 0 0 18px rgba(var(--stage-rgb), .55), inset 0 1px 0 rgba(255,255,255,.35);
-      }
+      .btn svg { width: 28px; height: 28px; flex: none; }
+      .btn-start { background: rgb(var(--stage-rgb)); color: #fff; }
       .btn-start:active { filter: brightness(.85); }
-      .btn-done {
-        background: linear-gradient(180deg, rgba(255,255,255,.22), rgba(255,255,255,0) 45%), #2f6fd0;
-        color: #fff;
-        box-shadow: 0 0 16px rgba(79,156,249,.5), inset 0 1px 0 rgba(255,255,255,.35);
-      }
+      .btn-done { background: #2f6fd0; color: #fff; }
       .btn-done:active { filter: brightness(.85); }
-      .btn-resume {
-        background: linear-gradient(180deg, rgba(255,255,255,.22), rgba(255,255,255,0) 45%), #159a4e;
-        color: #fff;
-        box-shadow: 0 0 16px rgba(47,224,122,.5), inset 0 1px 0 rgba(255,255,255,.35);
-      }
+      .btn-resume { background: #159a4e; color: #fff; }
       .btn-resume:active { filter: brightness(.85); }
-      .btn-fix {
-        background: linear-gradient(180deg, rgba(255,255,255,.22), rgba(255,255,255,0) 45%), #d98a16;
-        color: #fff;
-        box-shadow: 0 0 16px rgba(255,176,46,.5), inset 0 1px 0 rgba(255,255,255,.35);
-      }
-      .btn-fix:active { filter: brightness(.85); }
-      .btn-row { display: flex; gap: 10px; }
-      .btn-row .btn { flex: 1; }
-      .btn-int {
-        background: rgba(255,59,48,.10); color: #ff9d96; border: 2px solid var(--st-stop);
-        font-size: 19px; text-shadow: none;
-        box-shadow: 0 0 12px rgba(255,59,48,.30);
-      }
+      .btn-sub { min-height: 64px; font-size: 20px; margin-top: 10px; }
+      .btn-fix { background: #8a5a10; color: #ffe9c4; border-color: #d98a16; }
+      .btn-fix:active { filter: brightness(1.15); }
+      .btn-int { background: rgba(255,59,48,.10); color: #ff9d96; border: 2px solid var(--st-stop); }
       .btn-int:active { background: var(--st-stop); color: #fff; }
       .btn-undo {
-        display: block; margin: 12px auto 0; min-height: 48px; padding: 8px 22px;
+        display: block; margin: 12px auto 0; min-height: 52px; padding: 8px 22px;
         background: transparent; border: 1px solid var(--ink-faint); border-radius: 10px;
         color: var(--ink-dim); font-size: 16px; font-weight: 700;
       }
       .btn-clear {
-        display: block; margin: 10px auto 0; min-height: 44px; padding: 6px 18px;
+        display: block; margin: 10px auto 0; min-height: 48px; padding: 6px 18px;
         background: transparent; border: none; color: var(--ink-faint);
         font-size: 15px; font-weight: 700; text-decoration: underline;
       }
 
       /* ===== Candidate & manual input ===== */
-      .cand-label, .manual-label { font-size: 15px; font-weight: 800; color: var(--ink-dim); margin-top: 14px; letter-spacing: .05em; }
-      .cand-label::before, .manual-label::before {
-        content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 8px;
-        background: rgb(var(--stage-rgb)); box-shadow: 0 0 7px rgba(var(--stage-rgb), .85);
-      }
+      .cand-label, .manual-label { font-size: 16px; font-weight: 800; color: var(--ink-dim); margin-top: 16px; }
       .cand-chip {
-        display: block; width: 100%; min-height: 60px; margin-top: 8px;
+        display: block; width: 100%; min-height: 68px; margin-top: 10px;
         background: var(--chip); border: 2px solid rgba(var(--stage-rgb), .45); border-radius: 12px;
-        font-size: 21px; font-weight: 800; padding: 10px 14px; text-align: center;
+        font-size: 22px; font-weight: 800; padding: 12px 14px; text-align: center;
       }
       .cand-chip.selected {
         border-color: rgb(var(--stage-rgb));
-        background: rgba(var(--stage-rgb), .18); color: #eaf6ff;
-        box-shadow: 0 0 16px rgba(var(--stage-rgb), .5), inset 0 0 12px rgba(var(--stage-rgb), .15);
+        background: rgba(var(--stage-rgb), .22); color: #fff;
       }
       .cand-none { font-size: 15px; color: var(--ink-faint); margin-top: 8px; }
-      .selected-note { font-size: 16px; font-weight: 800; color: #bfe3ff; margin-top: 12px; text-shadow: 0 0 10px rgba(var(--stage-rgb), .5); }
+      .selected-note { font-size: 22px; font-weight: 900; color: #fff; margin-top: 14px; text-align: center; }
       .manual-grid { display: grid; grid-template-columns: 1fr 1fr 1.2fr; gap: 8px; margin-top: 8px; }
       .manual-grid label { display: block; font-size: 13px; color: var(--ink-faint); font-weight: 700; margin-bottom: 4px; }
       .manual-grid select, .manual-grid input {
-        width: 100%; min-height: 52px; background: var(--field);
+        width: 100%; min-height: 58px; background: var(--field);
         border: 1px solid var(--card-edge); border-radius: 10px;
-        font-size: 18px; font-weight: 700; padding: 8px 10px;
+        font-size: 19px; font-weight: 700; padding: 8px 10px;
       }
       .manual-grid input { -webkit-appearance: none; appearance: none; }
 
-      footer.note { margin-top: 22px; font-size: 13px; color: var(--ink-faint); line-height: 1.7; text-align: center; }
     </style>
   </head>
   <body>
@@ -372,7 +244,6 @@
 
       <div id="presetArea"></div>
 
-      <footer class="note">45秒ごとに現在状況を自動更新します。ショットはショット搭載の完了で自動的に流れるため、このページの対象外です。</footer>
     </div>
 
     <script>
@@ -393,15 +264,15 @@
         // candType / candRows = where the "next work" candidates come from
         var SHOT_ROW = 5; // シート6行目: ショット (入力カードなし。エアブローの候補判定に使う)
         var STAGES = [
-          { code: 'mask',  name: 'マスキング',         frame: '',   row: 3,  stdDefault: null, color: '#ecc94b', rgb: '236,201,75',  icon: 'tape',   btns: ['done', 'int', 'res'],        candType: 'queue', candLabel: '次の候補（搭載順キュー）' },
-          { code: 'load',  name: '搭載',               frame: '',   row: 4,  stdDefault: null, color: '#7f9bb3', rgb: '127,155,179', icon: 'hook',   btns: ['done', 'int', 'res'],        candType: 'done', candRows: [3],     candLabel: '次の候補（マスキングで完了）' },
-          { code: 'air',   name: 'エアブロー',         frame: '',   row: 6,  stdDefault: null, color: '#22b8e6', rgb: '34,184,230',  icon: 'airjet', btns: ['done'],                      candType: 'shot', candLabel: '次の候補（ショット完了／24分経過）' },
-          { code: 'pmask', name: '塗装マスキング',     frame: '',   row: 7,  stdDefault: null, color: '#f08ab0', rgb: '240,138,176', icon: 'tape',   btns: ['done'],                      candType: 'done', candRows: [6],     candLabel: '次の候補（エアブローで完了）' },
-          { code: 'booth', name: '塗装ブース',         frame: '',   row: 8,  pred: 7, stdDefault: null, color: '#b06ee8', rgb: '176,110,232', icon: 'spray', btns: ['done', 'int', 'res'],     candType: 'done', candRows: [7],     candLabel: '次の候補（塗装マスキングで完了）' },
-          { code: 'oven',  name: '乾燥炉',             frame: '',   row: 9,  stdDefault: 45,   color: '#f08a1d', rgb: '240,138,29',  icon: 'flame',  btns: [],                            candType: 'done', candRows: [8],     candLabel: '次の候補（塗装ブースで完了）' },
-          { code: 'fin1',  name: '仕上げ',             frame: '枠1', row: 10, stdDefault: null, color: '#3ecf5f', rgb: '62,207,95',   icon: 'buff',   btns: ['done', 'int', 'res', 'fix'], candType: 'waitlist', candLabel: '次の候補（仕上げ待ち）' },
-          { code: 'fin2',  name: '仕上げ',             frame: '枠2', row: 11, stdDefault: null, color: '#3ecf5f', rgb: '62,207,95',   icon: 'buff',   btns: ['done', 'int', 'res', 'fix'], candType: 'waitlist', candLabel: '次の候補（仕上げ待ち）' },
-          { code: 'sub',   name: 'サブ組立',           frame: '',   row: 12, stdDefault: null, color: '#9fb3c8', rgb: '159,179,200', icon: 'wrench', btns: ['done'],                      candType: 'waitlist', candLabel: '次の候補（仕上げ待ち）' },
+          { code: 'mask',  name: 'マスキング',         frame: '',   row: 3,  stdDefault: null, color: '#ecc94b', rgb: '236,201,75',  icon: 'tape',   btns: ['done', 'int', 'res'],        candType: 'queue', candLabel: '次の候補' },
+          { code: 'load',  name: '搭載',               frame: '',   row: 4,  stdDefault: null, color: '#7f9bb3', rgb: '127,155,179', icon: 'hook',   btns: ['done', 'int', 'res'],        candType: 'done', candRows: [3],     candLabel: '次の候補' },
+          { code: 'air',   name: 'エアブロー',         frame: '',   row: 6,  stdDefault: null, color: '#22b8e6', rgb: '34,184,230',  icon: 'airjet', btns: ['done'],                      candType: 'shot', candLabel: '次の候補' },
+          { code: 'pmask', name: '塗装マスキング',     frame: '',   row: 7,  stdDefault: null, color: '#f08ab0', rgb: '240,138,176', icon: 'tape',   btns: ['done'],                      candType: 'done', candRows: [6],     candLabel: '次の候補' },
+          { code: 'booth', name: '塗装ブース',         frame: '',   row: 8,  pred: 7, stdDefault: null, color: '#b06ee8', rgb: '176,110,232', icon: 'spray', btns: ['done', 'int', 'res'],     candType: 'done', candRows: [7],     candLabel: '次の候補' },
+          { code: 'oven',  name: '乾燥炉',             frame: '',   row: 9,  stdDefault: 45,   color: '#f08a1d', rgb: '240,138,29',  icon: 'flame',  btns: [],                            candType: 'done', candRows: [8],     candLabel: '次の候補' },
+          { code: 'fin1',  name: '仕上げ',             frame: '枠1', row: 10, stdDefault: null, color: '#3ecf5f', rgb: '62,207,95',   icon: 'buff',   btns: ['done', 'int', 'res', 'fix'], candType: 'waitlist', candLabel: '次の候補' },
+          { code: 'fin2',  name: '仕上げ',             frame: '枠2', row: 11, stdDefault: null, color: '#3ecf5f', rgb: '62,207,95',   icon: 'buff',   btns: ['done', 'int', 'res', 'fix'], candType: 'waitlist', candLabel: '次の候補' },
+          { code: 'sub',   name: 'サブ組立',           frame: '',   row: 12, stdDefault: null, color: '#9fb3c8', rgb: '159,179,200', icon: 'wrench', btns: ['done'],                      candType: 'waitlist', candLabel: '次の候補' },
           { code: 'mod',   name: '改造（タッチアップ）', frame: '', row: 13, stdDefault: null, color: '#e85d9e', rgb: '232,93,158',  icon: 'brush',  btns: ['done'],                      candType: 'none' }
         ];
 
@@ -695,7 +566,7 @@
           }
           function fail() {
             if (done) return; done = true; cleanup();
-            loadErrorEl.textContent = '現在状況を読み込めませんでした。通信状態を確認して「更新」を押してください。';
+            loadErrorEl.textContent = '読み込めませんでした。「更新」を押してください。';
             loadErrorEl.hidden = false;
             var lm = document.getElementById('loadingMsg');
             if (lm && !sheetRows) lm.textContent = '読み込みに失敗しました。';
@@ -706,7 +577,7 @@
               sheetRows = (data && data.table && data.table.rows) || [];
               lastLoadedAt = new Date();
               loadErrorEl.hidden = true;
-              updatedEl.textContent = '最終更新 ' + nowHHMM() + '（45秒ごとに自動更新）';
+              updatedEl.textContent = '最終更新 ' + nowHHMM();
               render();
             } catch (e) { fail(); }
           };
@@ -771,35 +642,14 @@
           if (remain > 0) remainText = '残り ' + Math.max(1, Math.round(remain)) + '分';
           else if (remain < 0) remainText = Math.round(-remain) + '分 超過';
           else remainText = '標準時間に到達';
-          var note = '';
-          if (state === 'working') {
-            if (ratio >= 1) {
-              note = '<div class="progress-note over">標準時間を ' + Math.round(elapsed - std) + '分 超過しています</div>';
-            } else if (ratio >= 0.8) {
-              note = '<div class="progress-note warn">標準時間が近づいています</div>';
-            } else {
-              note = '<div class="progress-note ok">標準時間内で順調です</div>';
-            }
-          }
+          var pct = Math.round(Math.min(1, Math.max(0, ratio)) * 100);
           var s = '<div class="meter-block' + cls + '">';
           s += '<div class="meter-nums"><div class="meter-main"><span class="m-label">経過</span>' +
             '<span class="m-big">' + Math.round(elapsed) + '</span><span class="m-unit">分</span></div>' +
             '<div class="meter-facts"><div class="m-std">標準 <strong>' + Math.round(std) + '分</strong></div>' +
             '<div class="m-remain ' + remainCls + '">' + remainText + '</div></div></div>';
-          s += meterBar(ratio, state, std) + note;
+          s += '<div class="meter-bar' + cls + '" aria-hidden="true"><i style="width:' + pct + '%"></i></div>';
           s += '</div>';
-          return s;
-        }
-
-        // Segmented meter bar (20 blocks) under the big-number readout.
-        function meterBar(ratio, state, std) {
-          var N = 20;
-          var frac = Math.min(1, Math.max(0, ratio));
-          var lit = Math.round(frac * N);
-          var cls = state === 'interrupted' ? ' stop' : (ratio >= 1 ? ' over' : (ratio >= 0.8 ? ' warn' : ''));
-          var s = '<div class="meter-bar' + cls + '" aria-hidden="true">';
-          for (var i = 0; i < N; i++) s += '<i class="' + (i < lit ? 'on' : '') + '"></i>';
-          s += '</div><div class="meter-scale"><span>0分</span><span>標準 ' + Math.round(std) + '分</span></div>';
           return s;
         }
 
@@ -843,8 +693,7 @@
           else if (state === 'interrupted') pillText = '中断（不具合）';
 
           var h = '<section class="card ' + (state === 'fixing' ? 'working' : state) + '" style="--stage:' + stage.color + ';--stage-rgb:' + stage.rgb + '">';
-          h += '<div class="stage-motif" aria-hidden="true">' + ICONS[stage.icon] + '</div>';
-          h += '<div class="card-head"><span class="stage-icon" aria-hidden="true">' + ICONS[stage.icon] + '</span><span class="stage-name">' + esc(stage.name) + '</span>';
+          h += '<div class="card-head"><span class="stage-dot" aria-hidden="true"></span><span class="stage-name">' + esc(stage.name) + '</span>';
           if (stage.frame) h += '<span class="frame-badge">' + esc(stage.frame) + '</span>';
           h += '<span class="status-pill ' + pillClass + '">' + esc(pillText) + '</span></div>';
 
@@ -857,33 +706,14 @@
             // work present
             var label = workLabel(r);
             h += '<div class="work-line">' + (label ? esc(label) : '<span class="dim">ワーク未登録</span>') + '</div>';
+            var hasMeter = (state === 'working' || state === 'interrupted' || state === 'fixing') && std != null && elapsed != null;
             var meta = [];
             if (r.start && r.start !== '―') meta.push('開始 <strong>' + esc(r.start) + '</strong>');
-            if (elapsed != null) meta.push('経過 <strong>' + Math.round(elapsed) + '分</strong>');
-            if (std != null) meta.push('標準 ' + Math.round(std) + '分');
-            if (r.worker) meta.push('作業者 ' + esc(r.worker));
-
-            var hasMeter = (state === 'working' || state === 'interrupted' || state === 'fixing') && std != null && elapsed != null;
+            if (!hasMeter && elapsed != null) meta.push('経過 <strong>' + Math.round(elapsed) + '分</strong>');
+            if (meta.length) h += '<div class="meta-line">' + meta.join(' ・ ') + '</div>';
             if (hasMeter) {
               var ratio = elapsed / std;
-              var metaSmall = [];
-              if (r.start && r.start !== '―') metaSmall.push('開始 <strong>' + esc(r.start) + '</strong>');
-              if (r.worker) metaSmall.push('作業者 ' + esc(r.worker));
-              if (metaSmall.length) h += '<div class="meta-line">' + metaSmall.join(' ・ ') + '</div>';
               h += meterBlock(ratio, elapsed, std, state);
-            } else if (meta.length) {
-              h += '<div class="meta-line">' + meta.join(' ・ ') + '</div>';
-            }
-            if (stage.code === 'oven' && state === 'working' && std != null && elapsed != null && elapsed >= std) {
-              h += '<div class="auto-note">乾燥の目安（' + Math.round(std) + '分）を過ぎています。</div>';
-            }
-            if (state === 'interrupted') {
-              h += (stage.code === 'oven')
-                ? '<div class="auto-note">不具合で中断中です。</div>'
-                : '<div class="auto-note">不具合で中断中です。再開できる状態になったら「再開」を押してください。</div>';
-            }
-            if (state === 'fixing') {
-              h += '<div class="auto-note">修正中です。直し終わったら「再開」か「完了」を押してください。</div>';
             }
 
             // The oven card has no action buttons while working / interrupted:
@@ -892,25 +722,20 @@
             if (stage.code !== 'oven') {
               var dis = (!canWrite || busy) ? ' disabled' : '';
               var doneBtn = '<button type="button" class="btn btn-done" data-act="done" data-stage="' + stage.code + '"' + dis + '>' + (busy ? '送信中…' : BICON.check + '完了') + '</button>';
-              var intBtn = '<button type="button" class="btn btn-int" data-act="int" data-stage="' + stage.code + '"' + dis + '>' + BICON.alert + '中断（不具合）</button>';
-              var fixBtn = '<button type="button" class="btn btn-fix" data-act="fix" data-stage="' + stage.code + '"' + dis + '>' + (busy ? '送信中…' : BICON.wrench + '修正') + '</button>';
+              var doneSubBtn = '<button type="button" class="btn btn-sub btn-done" data-act="done" data-stage="' + stage.code + '"' + dis + '>' + (busy ? '送信中…' : BICON.check + '完了') + '</button>';
+              var intBtn = '<button type="button" class="btn btn-sub btn-int" data-act="int" data-stage="' + stage.code + '"' + dis + '>' + BICON.alert + '中断（不具合）</button>';
+              var fixBtn = '<button type="button" class="btn btn-sub btn-fix" data-act="fix" data-stage="' + stage.code + '"' + dis + '>' + (busy ? '送信中…' : BICON.wrench + '修正') + '</button>';
               var resBtn = '<button type="button" class="btn btn-resume" data-act="res" data-stage="' + stage.code + '"' + dis + '>' + (busy ? '送信中…' : BICON.play + '再開') + '</button>';
               var btns = stage.btns || ['done', 'int', 'res'];
               if (state === 'working') {
-                var hasFix = btns.indexOf('fix') >= 0;
-                var hasInt = btns.indexOf('int') >= 0;
-                if (hasFix) {
-                  h += '<div class="btn-row">' + doneBtn + fixBtn + '</div>';
-                  if (hasInt) h += intBtn;
-                } else if (hasInt) {
-                  h += '<div class="btn-row">' + doneBtn + intBtn + '</div>';
-                } else {
-                  h += doneBtn;
-                }
+                // 主操作は「完了」だけを大きく。修正・中断は下に小さく積む (横並びにしない)。
+                h += doneBtn;
+                if (btns.indexOf('fix') >= 0) h += fixBtn;
+                if (btns.indexOf('int') >= 0) h += intBtn;
               } else if (state === 'interrupted' || state === 'fixing') {
                 // 修正中は「再開」「完了」のみ。中断中も再開できる工程だけ「再開」を出す。
                 if (state === 'fixing' || btns.indexOf('res') >= 0) {
-                  h += '<div class="btn-row">' + resBtn + doneBtn + '</div>';
+                  h += resBtn + doneSubBtn;
                 } else {
                   h += doneBtn;
                 }
@@ -927,7 +752,6 @@
         function renderPresetBody(stage, r, busy) {
           var label = workLabel(r);
           var h = '<div class="work-line big">' + (label ? esc(label) : '<span class="dim">ワーク未登録</span>') + '</div>';
-          h += '<div class="meta-line">設定済みのワークです。機種・区分・機番を確認して「開始」を押してください。</div>';
           h += '<button type="button" class="btn btn-start" data-act="start" data-stage="' + stage.code + '" ' + (!canWrite || busy ? 'disabled' : '') + '>' + (busy ? '送信中…' : ICONS[stage.icon] + '開始') + '</button>';
           return h;
         }
@@ -940,7 +764,7 @@
           // candType 'none' の工程 (改造など独立作業) は他工程からの候補を出さず、手入力だけにする
           var h = '';
           if (stage.candType !== 'none') {
-            h += '<div class="cand-label">' + esc(stage.candLabel || '次の候補') + '</div>';
+            h += '<div class="cand-label">次の候補</div>';
             if (cands.length) {
               cands.forEach(function (cand, i) {
                 var isSel = sel && sel.source === 'cand' && sel.model === cand.model && sel.kubun === cand.kubun && sel.kiban === cand.kiban;
@@ -951,7 +775,7 @@
             }
           }
 
-          h += '<div class="manual-label">' + (stage.candType === 'none' ? '手入力' : '手入力（候補がないとき）') + '</div>';
+          h += '<div class="manual-label">手入力</div>';
           h += '<div class="manual-grid">' +
             '<div><label for="m-model-' + stage.code + '">機種</label>' +
             '<select id="m-model-' + stage.code + '" data-manual="' + stage.code + '" data-field="model">' +
@@ -976,10 +800,10 @@
           else if (man.model && man.kiban) effective = { model: man.model, kubun: man.kubun || '―', kiban: man.kiban, source: 'manual' };
 
           if (effective) {
-            h += '<div class="selected-note">開始するワーク：' + esc(workLabel(effective)) + '</div>';
+            h += '<div class="selected-note">' + esc(workLabel(effective)) + '</div>';
             h += '<button type="button" class="btn btn-start" data-act="start" data-stage="' + stage.code + '" ' + (!canWrite || busy ? 'disabled' : '') + '>' + (busy ? '送信中…' : ICONS[stage.icon] + '開始') + '</button>';
             if (sel && sel.source === 'cand') {
-              h += '<button type="button" class="btn-clear" data-clear="' + stage.code + '">候補の選択をやめる</button>';
+              h += '<button type="button" class="btn-clear" data-clear="' + stage.code + '">選択をやめる</button>';
             }
           }
           var canUndo = canWrite && lastOp[stage.code] && (Date.now() - lastOp[stage.code] < 10 * 60 * 1000);
@@ -1017,8 +841,7 @@
           else if (state === 'interrupted') pillText = '中断（不具合）';
 
           var h = '<section class="card ' + cardCls + '" style="--stage:' + REFILL.color + ';--stage-rgb:' + REFILL.rgb + '">';
-          h += '<div class="stage-motif" aria-hidden="true">' + ICONS.spray + '</div>';
-          h += '<div class="card-head"><span class="stage-icon" aria-hidden="true">' + ICONS.spray + '</span><span class="stage-name">塗料交換</span>';
+          h += '<div class="card-head"><span class="stage-dot" aria-hidden="true"></span><span class="stage-name">塗料交換</span>';
           h += '<span class="status-pill ' + pillClass + '">' + esc(pillText) + '</span></div>';
 
           if ((state === 'working' || state === 'interrupted') && r) {
@@ -1026,7 +849,6 @@
             var meta = [];
             if (r.start && r.start !== '―') meta.push('開始 <strong>' + esc(r.start) + '</strong>');
             if (elapsed != null) meta.push('経過 <strong>' + Math.round(elapsed) + '分</strong>');
-            if (r.worker) meta.push('作業者 ' + esc(r.worker));
             if (meta.length) h += '<div class="meta-line">' + meta.join(' ・ ') + '</div>';
           }
 
@@ -1035,15 +857,11 @@
           } else if (state === 'empty' || state === 'done') {
             h += '<button type="button" class="btn btn-start" data-r-act="start" ' + (!canWrite || busy ? 'disabled' : '') + '>' + (busy ? '送信中…' : ICONS.spray + '開始') + '</button>';
           } else if (state === 'working') {
-            h += '<div class="btn-row">' +
-              '<button type="button" class="btn btn-done" data-r-act="done" ' + (!canWrite || busy ? 'disabled' : '') + '>' + (busy ? '送信中…' : BICON.check + '完了') + '</button>' +
-              '<button type="button" class="btn btn-int" data-r-act="int" ' + (!canWrite || busy ? 'disabled' : '') + '>' + BICON.alert + '中断（不具合）</button>' +
-              '</div>';
+            h += '<button type="button" class="btn btn-done" data-r-act="done" ' + (!canWrite || busy ? 'disabled' : '') + '>' + (busy ? '送信中…' : BICON.check + '完了') + '</button>' +
+              '<button type="button" class="btn btn-sub btn-int" data-r-act="int" ' + (!canWrite || busy ? 'disabled' : '') + '>' + BICON.alert + '中断（不具合）</button>';
           } else if (state === 'interrupted') {
-            h += '<div class="btn-row">' +
-              '<button type="button" class="btn btn-resume" data-r-act="res" ' + (!canWrite || busy ? 'disabled' : '') + '>' + (busy ? '送信中…' : BICON.play + '再開') + '</button>' +
-              '<button type="button" class="btn btn-done" data-r-act="done" ' + (!canWrite || busy ? 'disabled' : '') + '>' + BICON.check + '完了</button>' +
-              '</div>';
+            h += '<button type="button" class="btn btn-resume" data-r-act="res" ' + (!canWrite || busy ? 'disabled' : '') + '>' + (busy ? '送信中…' : BICON.play + '再開') + '</button>' +
+              '<button type="button" class="btn btn-sub btn-done" data-r-act="done" ' + (!canWrite || busy ? 'disabled' : '') + '>' + BICON.check + '完了</button>';
           }
           h += '</section>';
           return h;
@@ -1069,8 +887,7 @@
           var busy = !!sending['booth'];
 
           var h = '<section class="card" style="--stage:#b06ee8;--stage-rgb:176,110,232">';
-          h += '<div class="stage-motif" aria-hidden="true">' + ICONS.spray + '</div>';
-          h += '<div class="card-head"><span class="stage-icon" aria-hidden="true">' + ICONS.spray + '</span><span class="stage-name">塗装ブース 次ワーク設定</span></div>';
+          h += '<div class="card-head"><span class="stage-dot" aria-hidden="true"></span><span class="stage-name">塗装ブース 次ワーク設定</span></div>';
 
           if (state === 'working' || state === 'interrupted') {
             h += '<div class="auto-note">塗装中は設定できません</div>';
@@ -1085,14 +902,14 @@
             if (pred && (pred.status.indexOf('完了') >= 0 || pred.status.indexOf('終了') >= 0) && (pred.model || pred.kiban)) {
               candidate = { model: pred.model || '', kubun: pred.kubun || '―', kiban: pred.kiban || '' };
             }
-            h += '<div class="cand-label">次の候補（塗装マスキングで完了）</div>';
+            h += '<div class="cand-label">次の候補</div>';
             if (candidate) {
               h += '<button type="button" class="cand-chip' + (presetSel ? ' selected' : '') + '" data-p-cand="1">' + esc(workLabel(candidate)) + '</button>';
             } else {
               h += '<div class="cand-none">候補はありません</div>';
             }
 
-            h += '<div class="manual-label">手入力（候補がないとき）</div>';
+            h += '<div class="manual-label">手入力</div>';
             h += '<div class="manual-grid">' +
               '<div><label for="p-model">機種</label>' +
               '<select id="p-model" data-pmanual="model">' +
@@ -1114,9 +931,9 @@
             var effective = presetSel ? presetSel :
               (presetManual.model && presetManual.kiban) ? { model: presetManual.model, kubun: presetManual.kubun || '―', kiban: presetManual.kiban } : null;
             if (effective) {
-              h += '<div class="selected-note">設定するワーク：' + esc(workLabel(effective)) + '</div>';
+              h += '<div class="selected-note">' + esc(workLabel(effective)) + '</div>';
               h += '<button type="button" class="btn btn-start" data-p-act="preset" ' + (!canWrite || busy ? 'disabled' : '') + '>' + (busy ? '送信中…' : ICONS.spray + '設定する') + '</button>';
-              if (presetSel) h += '<button type="button" class="btn-clear" data-p-clear="1">候補の選択をやめる</button>';
+              if (presetSel) h += '<button type="button" class="btn-clear" data-p-clear="1">選択をやめる</button>';
             }
           }
           h += '</section>';
