@@ -206,7 +206,7 @@
       }
       .cand-none { font-size: 15px; color: var(--ink-faint); margin-top: 8px; }
       .selected-note { font-size: 22px; font-weight: 900; color: #fff; margin-top: 14px; text-align: center; }
-      .manual-grid { display: grid; grid-template-columns: 1fr 1fr 1.2fr; gap: 8px; margin-top: 8px; }
+      .manual-grid { display: grid; grid-template-columns: 1fr 1fr .75fr 1.25fr; gap: 8px; margin-top: 8px; }
       .manual-grid label { display: block; font-size: 13px; color: var(--ink-faint); font-weight: 700; margin-bottom: 4px; }
       .manual-grid select, .manual-grid input {
         width: 100%; min-height: 58px; background: var(--field);
@@ -351,9 +351,9 @@
 
         var sheetRows = null;        // raw gviz rows
         var selections = {};         // code -> {model,kubun,kiban,source}
-        var manual = {};             // code -> {model,kubun,kiban}
+        var manual = {};             // code -> {model,gata,kubun,kiban}
         var presetSel = null;        // booth preset card: candidate selection
-        var presetManual = { model: '', kubun: '―', kiban: '' }; // booth preset card: manual input
+        var presetManual = { model: '', gata: '', kubun: '―', kiban: '' }; // booth preset card: manual input
         var lastOp = {};             // code -> timestamp(ms) of last successful op
         var sending = {};            // code -> bool
         var lastLoadedAt = null;
@@ -617,7 +617,7 @@
                   if (act === 'undo') delete lastOp[stage.code];
                 }
                 if (act === 'start') delete selections[stage.code];
-                if (act === 'preset') { presetSel = null; presetManual = { model: '', kubun: '―', kiban: '' }; }
+                if (act === 'preset') { presetSel = null; presetManual = { model: '', gata: '', kubun: '―', kiban: '' }; }
                 showToast('記録しました ' + (resp.time || nowHHMM()), false);
               } else {
                 showToast('記録できませんでした。もう一度押してください。', true);
@@ -759,7 +759,7 @@
         function renderEmptyBody(stage, busy) {
           var cands = getCandidates(stage);
           var sel = selections[stage.code];
-          var man = manual[stage.code] || { model: '', kubun: '―', kiban: '' };
+          var man = manual[stage.code] || { model: '', gata: '', kubun: '―', kiban: '' };
 
           // candType 'none' の工程 (改造など独立作業) は他工程からの候補を出さず、手入力だけにする
           var h = '';
@@ -784,6 +784,8 @@
               return '<option value="' + m + '"' + (man.model === m ? ' selected' : '') + '>' + m + '</option>';
             }).join('') +
             '</select></div>' +
+            '<div><label for="m-gata-' + stage.code + '">型式</label>' +
+            '<input id="m-gata-' + stage.code + '" data-manual="' + stage.code + '" data-field="gata" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="数字" value="' + esc(man.gata || '') + '"></div>' +
             '<div><label for="m-kubun-' + stage.code + '">区分</label>' +
             '<select id="m-kubun-' + stage.code + '" data-manual="' + stage.code + '" data-field="kubun">' +
             ['F', 'R', '―'].map(function (k) {
@@ -797,7 +799,7 @@
           // resolve effective selection: explicit candidate selection wins; else complete manual input
           var effective = null;
           if (sel && sel.source === 'cand') effective = sel;
-          else if (man.model && man.kiban) effective = { model: man.model, kubun: man.kubun || '―', kiban: man.kiban, source: 'manual' };
+          else if (man.model && man.kiban) effective = { model: man.model + (man.gata || ''), kubun: man.kubun || '―', kiban: man.kiban, source: 'manual' };
 
           if (effective) {
             h += '<div class="selected-note">' + esc(workLabel(effective)) + '</div>';
@@ -918,6 +920,8 @@
                 return '<option value="' + m + '"' + (presetManual.model === m ? ' selected' : '') + '>' + m + '</option>';
               }).join('') +
               '</select></div>' +
+              '<div><label for="p-gata">型式</label>' +
+              '<input id="p-gata" data-pmanual="gata" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="数字" value="' + esc(presetManual.gata || '') + '"></div>' +
               '<div><label for="p-kubun">区分</label>' +
               '<select id="p-kubun" data-pmanual="kubun">' +
               ['F', 'R', '―'].map(function (k) {
@@ -929,7 +933,7 @@
               '</div>';
 
             var effective = presetSel ? presetSel :
-              (presetManual.model && presetManual.kiban) ? { model: presetManual.model, kubun: presetManual.kubun || '―', kiban: presetManual.kiban } : null;
+              (presetManual.model && presetManual.kiban) ? { model: presetManual.model + (presetManual.gata || ''), kubun: presetManual.kubun || '―', kiban: presetManual.kiban } : null;
             if (effective) {
               h += '<div class="selected-note">' + esc(workLabel(effective)) + '</div>';
               h += '<button type="button" class="btn btn-start" data-p-act="preset" ' + (!canWrite || busy ? 'disabled' : '') + '>' + (busy ? '送信中…' : ICONS.spray + '設定する') + '</button>';
@@ -951,7 +955,7 @@
                 callRelay(booth, 'presetclear');
               } else if (act === 'preset') {
                 var work = presetSel ? presetSel :
-                  (presetManual.model && presetManual.kiban) ? { model: presetManual.model, kubun: presetManual.kubun || '―', kiban: presetManual.kiban } : null;
+                  (presetManual.model && presetManual.kiban) ? { model: presetManual.model + (presetManual.gata || ''), kubun: presetManual.kubun || '―', kiban: presetManual.kiban } : null;
                 if (work) callRelay(booth, 'preset', work);
               }
             });
@@ -975,12 +979,12 @@
             f.addEventListener(evt, function () {
               var field = f.getAttribute('data-pmanual');
               presetManual[field] = f.value.trim();
-              if (field === 'kiban') presetManual[field] = f.value.replace(/[^0-9]/g, '');
+              if (field === 'kiban' || field === 'gata') presetManual[field] = f.value.replace(/[^0-9]/g, '');
               if (presetSel) presetSel = null;
-              if (f.tagName === 'SELECT' || (field === 'kiban' && presetManual[field].length >= 4)) {
+              if (f.tagName === 'SELECT' || (field === 'kiban' && presetManual[field].length >= 4) || (field === 'gata' && presetManual[field].length >= 3)) {
                 render();
-                if (field === 'kiban') {
-                  var el = document.getElementById('p-kiban');
+                if (field === 'kiban' || field === 'gata') {
+                  var el = document.getElementById(field === 'kiban' ? 'p-kiban' : 'p-gata');
                   if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); }
                 }
               }
@@ -1011,7 +1015,7 @@
                 var sel = selections[stage.code];
                 var man = manual[stage.code] || {};
                 var work = (sel && sel.source === 'cand') ? sel :
-                  (man.model && man.kiban) ? { model: man.model, kubun: man.kubun || '―', kiban: man.kiban } : null;
+                  (man.model && man.kiban) ? { model: man.model + (man.gata || ''), kubun: man.kubun || '―', kiban: man.kiban } : null;
                 if (work) callRelay(stage, 'start', work);
               } else {
                 var r = parseRow(stage.row);
@@ -1048,17 +1052,17 @@
             f.addEventListener(evt, function () {
               var code = f.getAttribute('data-manual');
               var field = f.getAttribute('data-field');
-              if (!manual[code]) manual[code] = { model: '', kubun: '―', kiban: '' };
+              if (!manual[code]) manual[code] = { model: '', gata: '', kubun: '―', kiban: '' };
               manual[code][field] = f.value.trim();
-              if (field === 'kiban') manual[code][field] = f.value.replace(/[^0-9]/g, '');
+              if (field === 'kiban' || field === 'gata') manual[code][field] = f.value.replace(/[^0-9]/g, '');
               // typing manual input cancels candidate selection
               if (selections[code] && selections[code].source === 'cand') delete selections[code];
               // re-render only when completeness may have changed the start button,
               // but avoid losing focus while typing the kiban:
-              if (f.tagName === 'SELECT' || (field === 'kiban' && manual[code][field].length >= 4)) {
+              if (f.tagName === 'SELECT' || (field === 'kiban' && manual[code][field].length >= 4) || (field === 'gata' && manual[code][field].length >= 3)) {
                 render();
-                if (field === 'kiban') {
-                  var el = document.getElementById('m-kiban-' + code);
+                if (field === 'kiban' || field === 'gata') {
+                  var el = document.getElementById(field === 'kiban' ? 'm-kiban-' + code : 'm-gata-' + code);
                   if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); }
                 }
               }
