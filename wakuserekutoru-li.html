@@ -399,9 +399,9 @@
           { code: 'pmask', name: '塗装マスキング',     frame: '',   row: 7,  stdDefault: null, color: '#f08ab0', rgb: '240,138,176', icon: 'tape',   btns: ['done'],                      candType: 'done', candRows: [6],     candLabel: '次の候補（エアブローで完了）' },
           { code: 'booth', name: '塗装ブース',         frame: '',   row: 8,  pred: 7, stdDefault: null, color: '#b06ee8', rgb: '176,110,232', icon: 'spray', btns: ['done', 'int', 'res'],     candType: 'done', candRows: [7],     candLabel: '次の候補（塗装マスキングで完了）' },
           { code: 'oven',  name: '乾燥炉',             frame: '',   row: 9,  stdDefault: 45,   color: '#f08a1d', rgb: '240,138,29',  icon: 'flame',  btns: [],                            candType: 'done', candRows: [8],     candLabel: '次の候補（塗装ブースで完了）' },
-          { code: 'fin1',  name: '仕上げ',             frame: '枠1', row: 10, stdDefault: null, color: '#3ecf5f', rgb: '62,207,95',   icon: 'buff',   btns: ['done', 'int', 'res', 'fix'], candType: 'done', candRows: [9],     candLabel: '次の候補（乾燥炉で完了）' },
-          { code: 'fin2',  name: '仕上げ',             frame: '枠2', row: 11, stdDefault: null, color: '#3ecf5f', rgb: '62,207,95',   icon: 'buff',   btns: ['done', 'int', 'res', 'fix'], candType: 'done', candRows: [9],     candLabel: '次の候補（乾燥炉で完了）' },
-          { code: 'sub',   name: 'サブ組立',           frame: '',   row: 12, stdDefault: null, color: '#9fb3c8', rgb: '159,179,200', icon: 'wrench', btns: ['done'],                      candType: 'done', candRows: [10, 11], candLabel: '次の候補（仕上げで完了）' },
+          { code: 'fin1',  name: '仕上げ',             frame: '枠1', row: 10, stdDefault: null, color: '#3ecf5f', rgb: '62,207,95',   icon: 'buff',   btns: ['done', 'int', 'res', 'fix'], candType: 'waitlist', candLabel: '次の候補（仕上げ待ち）' },
+          { code: 'fin2',  name: '仕上げ',             frame: '枠2', row: 11, stdDefault: null, color: '#3ecf5f', rgb: '62,207,95',   icon: 'buff',   btns: ['done', 'int', 'res', 'fix'], candType: 'waitlist', candLabel: '次の候補（仕上げ待ち）' },
+          { code: 'sub',   name: 'サブ組立',           frame: '',   row: 12, stdDefault: null, color: '#9fb3c8', rgb: '159,179,200', icon: 'wrench', btns: ['done'],                      candType: 'waitlist', candLabel: '次の候補（仕上げ待ち）' },
           { code: 'mod',   name: '改造（タッチアップ）', frame: '', row: 13, stdDefault: null, color: '#e85d9e', rgb: '232,93,158',  icon: 'brush',  btns: ['done'],                      candType: 'none' }
         ];
 
@@ -594,10 +594,29 @@
           return list;
         }
 
+        // 仕上げ待ちリスト: 「現在状況」タブの32〜38行目 (rows index 31〜37)。
+        // 各行: A列=順番 B列=機種 C列=区分 D列=機番 E列=乾燥完了の時刻。
+        // B列 (機種) が空の行は項目なしとして飛ばし、行の順番どおりに候補にする。
+        function waitlistCandidates() {
+          var list = [];
+          if (!sheetRows) return list;
+          for (var rIdx = 31; rIdx <= 37; rIdx++) {
+            var row = sheetRows[rIdx];
+            if (!row) continue;
+            var model = cellVal(row, 1);
+            if (!model) continue;
+            var kubun = cellVal(row, 2);
+            var kiban = cellVal(row, 3);
+            list.push({ model: model, kubun: kubun || '―', kiban: kiban });
+          }
+          return list;
+        }
+
         function getCandidates(stage) {
           var list = [];
           if (!sheetRows) return list;
           if (stage.candType === 'queue') return queueCandidates();
+          if (stage.candType === 'waitlist') return waitlistCandidates();
           if (stage.candType === 'shot') {
             // ショットのワークで、開始から24分以上たったもの / 状態に「完了」を含むもの
             var sr = parseRow(SHOT_ROW);
