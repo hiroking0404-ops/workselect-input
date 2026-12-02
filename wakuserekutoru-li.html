@@ -402,7 +402,7 @@
           { code: 'fin1',  name: '仕上げ',             frame: '枠1', row: 10, stdDefault: null, color: '#3ecf5f', rgb: '62,207,95',   icon: 'buff',   btns: ['done', 'int', 'res', 'fix'], candType: 'done', candRows: [9],     candLabel: '次の候補（乾燥炉で完了）' },
           { code: 'fin2',  name: '仕上げ',             frame: '枠2', row: 11, stdDefault: null, color: '#3ecf5f', rgb: '62,207,95',   icon: 'buff',   btns: ['done', 'int', 'res', 'fix'], candType: 'done', candRows: [9],     candLabel: '次の候補（乾燥炉で完了）' },
           { code: 'sub',   name: 'サブ組立',           frame: '',   row: 12, stdDefault: null, color: '#9fb3c8', rgb: '159,179,200', icon: 'wrench', btns: ['done'],                      candType: 'done', candRows: [10, 11], candLabel: '次の候補（仕上げで完了）' },
-          { code: 'mod',   name: '改造（タッチアップ）', frame: '', row: 13, stdDefault: null, color: '#e85d9e', rgb: '232,93,158',  icon: 'brush',  btns: ['done'],                      candType: 'done', candRows: [12],    candLabel: '次の候補（サブ組立で完了）' }
+          { code: 'mod',   name: '改造（タッチアップ）', frame: '', row: 13, stdDefault: null, color: '#e85d9e', rgb: '232,93,158',  icon: 'brush',  btns: ['done'],                      candType: 'none' }
         ];
 
         // 塗料交換: 現在状況シート15行目 (rows index 14)。ワークを持たない工程で、
@@ -918,17 +918,21 @@
           var sel = selections[stage.code];
           var man = manual[stage.code] || { model: '', kubun: '―', kiban: '' };
 
-          var h = '<div class="cand-label">' + esc(stage.candLabel || '次の候補') + '</div>';
-          if (cands.length) {
-            cands.forEach(function (cand, i) {
-              var isSel = sel && sel.source === 'cand' && sel.model === cand.model && sel.kubun === cand.kubun && sel.kiban === cand.kiban;
-              h += '<button type="button" class="cand-chip' + (isSel ? ' selected' : '') + '" data-cand="' + stage.code + '" data-idx="' + i + '">' + esc(workLabel(cand)) + '</button>';
-            });
-          } else {
-            h += '<div class="cand-none">候補はありません</div>';
+          // candType 'none' の工程 (改造など独立作業) は他工程からの候補を出さず、手入力だけにする
+          var h = '';
+          if (stage.candType !== 'none') {
+            h += '<div class="cand-label">' + esc(stage.candLabel || '次の候補') + '</div>';
+            if (cands.length) {
+              cands.forEach(function (cand, i) {
+                var isSel = sel && sel.source === 'cand' && sel.model === cand.model && sel.kubun === cand.kubun && sel.kiban === cand.kiban;
+                h += '<button type="button" class="cand-chip' + (isSel ? ' selected' : '') + '" data-cand="' + stage.code + '" data-idx="' + i + '">' + esc(workLabel(cand)) + '</button>';
+              });
+            } else {
+              h += '<div class="cand-none">候補はありません</div>';
+            }
           }
 
-          h += '<div class="manual-label">手入力（候補がないとき）</div>';
+          h += '<div class="manual-label">' + (stage.candType === 'none' ? '手入力' : '手入力（候補がないとき）') + '</div>';
           h += '<div class="manual-grid">' +
             '<div><label for="m-model-' + stage.code + '">機種</label>' +
             '<select id="m-model-' + stage.code + '" data-manual="' + stage.code + '" data-field="model">' +
