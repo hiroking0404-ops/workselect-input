@@ -215,6 +215,36 @@
       }
       .manual-grid input { -webkit-appearance: none; appearance: none; }
 
+      /* ===== 自由記録カード ===== */
+      .free-note { font-size: 14px; color: var(--ink-dim); margin-top: 8px; line-height: 1.5; }
+      .free-procs {
+        display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px;
+        padding: 8px; border: 2px solid transparent; border-radius: 12px;
+      }
+      .free-procs.error {
+        border-color: var(--red); background: rgba(224,72,62,.10);
+        animation: freeProcShake .45s ease;
+      }
+      .proc-chip {
+        flex: 1 1 30%; min-height: 54px; padding: 10px 8px;
+        background: var(--chip); border: 2px solid var(--card-edge); border-radius: 10px;
+        font-size: 17px; font-weight: 800; color: var(--ink);
+      }
+      .proc-chip.selected {
+        border-color: rgb(var(--stage-rgb));
+        background: rgba(var(--stage-rgb), .28); color: #fff;
+      }
+      @keyframes freeProcShake {
+        0%, 100% { transform: translateX(0); }
+        20% { transform: translateX(-5px); }
+        40% { transform: translateX(5px); }
+        60% { transform: translateX(-4px); }
+        80% { transform: translateX(4px); }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .free-procs.error { animation: none; }
+      }
+
     </style>
   </head>
   <body>
@@ -241,6 +271,8 @@
       </main>
 
       <div id="refillArea"></div>
+
+      <div id="freeArea"></div>
 
       <div id="presetArea"></div>
 
@@ -354,6 +386,9 @@
         var manual = {};             // code -> {model,gata,kubun,kiban}
         var presetSel = null;        // booth preset card: candidate selection
         var presetManual = { model: '', gata: '', kubun: '―', kiban: '' }; // booth preset card: manual input
+        var freeProc = null;         // 自由記録: 選択中の工程チップ (未選択は null)
+        var freeManual = { model: '', gata: '', kubun: '―', kiban: '' }; // 自由記録: 手入力
+        var freeProcErrorTimer = null;
         var lastOp = {};             // code -> timestamp(ms) of last successful op
         var sending = {};            // code -> bool
         var lastLoadedAt = null;
@@ -361,6 +396,7 @@
 
         var cardsEl = document.getElementById('cards');
         var refillEl = document.getElementById('refillArea');
+        var freeEl = document.getElementById('freeArea');
         var presetEl = document.getElementById('presetArea');
         var toastEl = document.getElementById('toast');
         var updatedEl = document.getElementById('updatedLabel');
@@ -661,6 +697,11 @@
             refillEl.innerHTML = renderRefillCard();
             bindRefillEvents();
           }
+          // 自由記録カードはシートの読み取り結果に依存しないので、読み込み前でも描く。
+          if (freeEl) {
+            freeEl.innerHTML = renderFreeCard();
+            bindFreeEvents();
+          }
           if (!sheetRows) return;
           var html = '';
           STAGES.forEach(function (stage) {
@@ -876,6 +917,140 @@
             btn.addEventListener('click', function () {
               // st=refill で送る。機種・区分・機番は送らない (work=null)。
               callRelay(REFILL, btn.getAttribute('data-r-act'), null);
+            });
+          });
+        }
+
+        /* ---------- 自由記録カード (工程カード群の最後・全作業者) ---------- */
+        // ラインの流れに沿わない作業 (載せ替え・修正など) を、ボードには出さず
+        // ボタン記録にだけ残すためのカード。候補も現在の状態表示も持たず、
+        // シートの読み取り結果には依存しない。
+        var FREE_PROCS = ['仕上げ', 'サブ組立', '修正', '載せ替え', 'その他'];
+        var FREE_STAGE = { code: 'free', color: '#5b7a99', rgb: '91,122,153' };
+
+        function renderFreeCard() {
+          var busy = !!sending['free'];
+          var dis = (!canWrite || busy) ? ' disabled' : '';
+          var man = freeManual;
+          var h = '<section class="card" style="--stage:' + FREE_STAGE.color + ';--stage-rgb:' + FREE_STAGE.rgb + '">';
+          h += '<div class="card-head"><span class="stage-dot" aria-hidden="true"></span><span class="stage-name">自由記録</span></div>';
+          h += '<div class="free-note">ライン外の作業用・記録だけ残ります</div>';
+
+          h += '<div class="manual-label">工程</div>';
+          h += '<div class="free-procs" id="freeProcs" role="group" aria-label="工程">';
+          FREE_PROCS.forEach(function (p) {
+            h += '<button type="button" class="proc-chip' + (freeProc === p ? ' selected' : '') + '" data-fproc="' + esc(p) + '" aria-pressed="' + (freeProc === p ? 'true' : 'false') + '">' + esc(p) + '</button>';
+          });
+          h += '</div>';
+
+          h += '<div class="manual-label">手入力</div>';
+          h += '<div class="manual-grid">' +
+            '<div><label for="f-model">機種</label>' +
+            '<select id="f-model" data-fmanual="model">' +
+            '<option value="">選択</option>' +
+            ['HD', 'HM', 'WA', 'WD', 'GD', 'WT', 'HS'].map(function (m) {
+              return '<option value="' + m + '"' + (man.model === m ? ' selected' : '') + '>' + m + '</option>';
+            }).join('') +
+            '</select></div>' +
+            '<div><label for="f-gata">型式</label>' +
+            '<input id="f-gata" data-fmanual="gata" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="数字" value="' + esc(man.gata || '') + '"></div>' +
+            '<div><label for="f-kubun">区分</label>' +
+            '<select id="f-kubun" data-fmanual="kubun">' +
+            ['F', 'R', '―', 'F/R'].map(function (k) {
+              return '<option value="' + k + '"' + (man.kubun === k ? ' selected' : '') + '>' + k + '</option>';
+            }).join('') +
+            '</select></div>' +
+            '<div><label for="f-kiban">機番</label>' +
+            '<input id="f-kiban" data-fmanual="kiban" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="数字" value="' + esc(man.kiban) + '"></div>' +
+            '</div>';
+
+          h += '<button type="button" class="btn btn-start" data-f-act="start"' + dis + '>' + (busy ? '送信中…' : ICONS.wrench + '開始') + '</button>';
+          h += '<button type="button" class="btn btn-done" data-f-act="done"' + dis + '>' + (busy ? '送信中…' : BICON.check + '完了') + '</button>';
+          h += '<button type="button" class="btn-undo" data-f-act="undo"' + dis + '>取消</button>';
+          h += '</section>';
+          return h;
+        }
+
+        // 工程チップ未選択のままボタンが押されたとき: 送信せず、チップの並びを
+        // 赤枠で短く強調して選択を促す (アラートは出さない)。
+        function flagFreeProcError() {
+          var wrap = document.getElementById('freeProcs');
+          if (!wrap) return;
+          wrap.classList.remove('error');
+          void wrap.offsetWidth; // アニメーションを再発火させる
+          wrap.classList.add('error');
+          if (wrap.scrollIntoView) {
+            try { wrap.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) { wrap.scrollIntoView(); }
+          }
+          if (freeProcErrorTimer) clearTimeout(freeProcErrorTimer);
+          freeProcErrorTimer = setTimeout(function () {
+            var w = document.getElementById('freeProcs');
+            if (w) w.classList.remove('error');
+          }, 1800);
+        }
+
+        // 自由記録の中継呼び出し: 既存カードと同じ JSONP 方式・パラメータ形式。
+        // st=free / proc=選択中の工程 / act=start|done|undo、
+        // model は機種＋型式の結合、key・w・relay は URL パラメータから。
+        function callFreeRelay(act) {
+          if (!canWrite || sending['free']) return;
+          sending['free'] = true;
+          render();
+          var qs = new URLSearchParams();
+          qs.set('key', KEY);
+          qs.set('w', WORKER);
+          qs.set('st', 'free');
+          qs.set('proc', freeProc || '');
+          qs.set('act', act);
+          qs.set('model', freeManual.model ? freeManual.model + (freeManual.gata || '') : '');
+          qs.set('kubun', freeManual.kubun || '―');
+          qs.set('kiban', freeManual.kiban || '');
+          jsonp(RELAY + (RELAY.indexOf('?') >= 0 ? '&' : '?') + qs.toString(), 20000,
+            function (resp) {
+              sending['free'] = false;
+              if (resp && resp.ok) {
+                showToast('記録しました ' + (resp.time || nowHHMM()), false);
+              } else {
+                showToast('記録できませんでした。もう一度押してください。', true);
+              }
+              render();
+            },
+            function () {
+              sending['free'] = false;
+              showToast('中継へ届きませんでした。通信状態を確認してもう一度押してください。', true);
+              render();
+            });
+        }
+
+        function bindFreeEvents() {
+          if (!freeEl) return;
+          var chips = freeEl.querySelectorAll('[data-fproc]');
+          Array.prototype.forEach.call(chips, function (chip) {
+            chip.addEventListener('click', function () {
+              freeProc = chip.getAttribute('data-fproc');
+              var wrap = document.getElementById('freeProcs');
+              if (wrap) wrap.classList.remove('error');
+              Array.prototype.forEach.call(chips, function (c) {
+                var on = c === chip;
+                c.classList.toggle('selected', on);
+                c.setAttribute('aria-pressed', on ? 'true' : 'false');
+              });
+            });
+          });
+          var fields = freeEl.querySelectorAll('[data-fmanual]');
+          Array.prototype.forEach.call(fields, function (f) {
+            var evt = f.tagName === 'SELECT' ? 'change' : 'input';
+            f.addEventListener(evt, function () {
+              var field = f.getAttribute('data-fmanual');
+              freeManual[field] = f.value.trim();
+              if (field === 'kiban' || field === 'gata') freeManual[field] = f.value.replace(/[^0-9]/g, '');
+            });
+          });
+          var btns = freeEl.querySelectorAll('[data-f-act]');
+          Array.prototype.forEach.call(btns, function (btn) {
+            btn.addEventListener('click', function () {
+              if (!freeProc) { flagFreeProcError(); return; }
+              callFreeRelay(btn.getAttribute('data-f-act'));
             });
           });
         }
