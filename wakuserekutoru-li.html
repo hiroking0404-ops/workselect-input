@@ -341,6 +341,101 @@
         .free-procs.error { animation: none; }
       }
 
+      /* ===== 今日の日報カード ===== */
+      .report-check-badge {
+        font-size: 14px; font-weight: 900; color: #1d1503;
+        background: var(--amber); border-radius: 999px; padding: 5px 12px; white-space: nowrap;
+      }
+      .report-meta { font-size: 15px; color: var(--ink-dim); margin-top: 10px; line-height: 1.6; }
+      .report-meta strong { color: var(--ink); font-weight: 800; }
+      .report-table-wrap { margin-top: 12px; }
+      .report-table { width: 100%; border-collapse: collapse; font-size: 12px; table-layout: fixed; }
+      .report-table th, .report-table td {
+        border: 1px solid var(--card-edge); padding: 5px 1px; text-align: center;
+        font-variant-numeric: tabular-nums; word-break: break-all;
+      }
+      .report-table th { background: var(--chip); color: var(--ink-dim); font-weight: 800; font-size: 11px; }
+      .report-table td.model { text-align: left; font-weight: 800; padding-left: 4px; }
+      .report-none { font-size: 15px; color: var(--ink-faint); margin-top: 10px; }
+      .report-other, .report-totals { margin-top: 12px; font-size: 16px; font-weight: 700; line-height: 1.6; }
+      .report-other-detail { font-size: 14px; color: var(--ink-dim); margin-top: 4px; line-height: 1.6; }
+      .report-unconfirmed {
+        margin-top: 14px; background: #3a2d16; border: 1px solid #8a6420; color: #ffe1ae;
+        border-radius: 10px; padding: 12px 14px;
+      }
+      .report-unconfirmed-title { font-size: 16px; font-weight: 900; }
+      .report-unconfirmed ul { margin: 6px 0 0; padding-left: 20px; font-size: 15px; line-height: 1.65; }
+      .report-closed { margin-top: 12px; font-size: 16px; font-weight: 800; color: #7fe6ab; }
+      .report-error {
+        margin-top: 12px; border-radius: 10px; padding: 12px 14px;
+        background: var(--red-bg); border: 1px solid var(--red-edge); color: #ffd9d5;
+        font-size: 16px; font-weight: 700; line-height: 1.5;
+      }
+
+      /* ===== 印刷専用エリア (工程別 作業時間記入表 / A4横) ===== */
+      .print-area { display: none; }
+      @page { size: A4 landscape; margin: 8mm; }
+      @media print {
+        body { background: #fff; }
+        .wrap { display: none !important; }
+        .print-area {
+          display: block !important; color: #000; background: #fff;
+          font-family: "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Noto Sans JP", "Yu Gothic", Meiryo, sans-serif;
+        }
+        .print-area .p-band {
+          background: #000; color: #fff; font-weight: 900; text-align: center;
+          font-size: 16pt; letter-spacing: .06em; padding: 2mm 0;
+          -webkit-print-color-adjust: exact; print-color-adjust: exact;
+        }
+        .print-area .p-meta {
+          display: flex; justify-content: space-between; align-items: baseline; gap: 6mm;
+          font-size: 10.5pt; margin: 1.6mm 0 1.2mm;
+        }
+        .print-area .p-meta .p-worker { font-weight: 700; }
+        .print-area .p-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+        .print-area .p-table th {
+          background: #000; color: #fff; font-weight: 700; font-size: 8.5pt; line-height: 1.3;
+          border: .3mm solid #000; padding: .8mm .2mm; text-align: center;
+          -webkit-print-color-adjust: exact; print-color-adjust: exact;
+        }
+        .print-area .p-table th .p-th-sub { display: block; font-size: 6.5pt; font-weight: 400; }
+        .print-area .p-table td {
+          border: .25mm solid #444; height: 5.4mm; padding: 0;
+          font-size: 10.5pt; text-align: center; vertical-align: middle;
+        }
+        .print-area .p-overlay { position: relative; height: 5.4mm; }
+        .print-area .p-choices {
+          position: absolute; left: .6mm; top: .3mm; font-size: 5.5pt; line-height: 1.35; color: #666; text-align: left;
+        }
+        .print-area .p-big {
+          position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+          font-size: 12pt; font-weight: 800;
+        }
+        .print-area .p-kiban-boxes { display: flex; height: 5.4mm; }
+        .print-area .p-kiban-boxes span {
+          flex: 1; display: flex; align-items: center; justify-content: center;
+          font-size: 11pt; font-weight: 700; border-left: .25mm solid #999;
+        }
+        .print-area .p-kiban-boxes span:first-child { border-left: none; }
+        .print-area .p-totals { font-size: 9.5pt; margin-top: 1.8mm; }
+        .print-area .p-other-band {
+          background: #000; color: #fff; font-weight: 900; font-size: 11pt;
+          padding: 1.6mm 2mm; margin-top: 3mm; display: flex; justify-content: space-between; align-items: baseline;
+          -webkit-print-color-adjust: exact; print-color-adjust: exact;
+        }
+        .print-area .p-other-band .p-other-note { font-size: 8.5pt; font-weight: 400; }
+        .print-area .p-other-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+        .print-area .p-other-table th {
+          border: .25mm solid #444; font-size: 9.5pt; font-weight: 700; padding: .8mm; text-align: center;
+        }
+        .print-area .p-other-table td {
+          border: .25mm solid #444; height: 5.2mm; font-size: 10.5pt; text-align: center; padding: 0 2mm;
+        }
+        .print-area .p-other-table td.p-other-label { text-align: left; }
+        .print-area .p-footer { font-size: 9pt; font-weight: 700; margin-top: 2.6mm; }
+        .print-area .p-remark { font-size: 8.5pt; color: #333; margin-top: 1.4mm; }
+      }
+
     </style>
   </head>
   <body>
@@ -372,7 +467,11 @@
 
       <div id="presetArea"></div>
 
+      <div id="reportArea"></div>
+
     </div>
+
+    <div id="printArea" class="print-area" aria-hidden="true"></div>
 
     <script>
       (function () {
@@ -482,6 +581,10 @@
         var manual = {};             // code -> {model,gata,kubun,kiban}
         var presetSel = null;        // booth preset card: candidate selection
         var presetManual = { model: '', gata: '', kubun: '―', kiban: '' }; // booth preset card: manual input
+        var reportData = null;       // 今日の日報: 中継から取得した集計 (未取得は null)
+        var reportError = false;     // 今日の日報: 直近の取得に失敗したか
+        var reportConfirming = false; // 今日の日報: 「締める」の確認待ち (2回押し) か
+        var reportConfirmTimer = null;
         var freeProc = null;         // 自由記録: 選択中の工程チップ (未選択は null)
         var freeManual = { model: '', gata: '', kubun: '―', kiban: '' }; // 自由記録: 手入力
         var freeProcErrorTimer = null;
@@ -497,6 +600,8 @@
         var refillEl = document.getElementById('refillArea');
         var freeEl = document.getElementById('freeArea');
         var presetEl = document.getElementById('presetArea');
+        var reportEl = document.getElementById('reportArea');
+        var printEl = document.getElementById('printArea');
         var toastEl = document.getElementById('toast');
         var updatedEl = document.getElementById('updatedLabel');
         var loadErrorEl = document.getElementById('loadError');
@@ -928,6 +1033,11 @@
             freeEl.innerHTML = renderFreeCard();
             bindFreeEvents();
           }
+          // 今日の日報カードもシートの読み取り結果に依存しないので、読み込み前でも描く。
+          if (reportEl) {
+            reportEl.innerHTML = renderReportCard();
+            bindReportEvents();
+          }
           if (!sheetRows) return;
           var html = '';
           STAGES.forEach(function (stage) {
@@ -1319,6 +1429,275 @@
               callFreeRelay(btn.getAttribute('data-f-act'));
             });
           });
+        }
+
+        /* ---------- 今日の日報カード (自由記録の下・いちばん最後・全作業者) ---------- */
+        // 中継へ st=report で問い合わせ、自分 (w) のボタン記録の集計を表示する。
+        // act=get で集計取得、act=close で締め。パラメータ形式・JSONP方式は既存カードと同じ。
+        var REPORT_STAGE = { code: 'report', color: '#4f9cf9', rgb: '79,156,249' };
+        var REPORT_COLS = ['M', 'のせ', 'A', 'PM', 'P', 'F', 'SA', '改造'];
+
+        // 確認の時間帯: 午前の確認 12:00〜12:45 / 午後の確認 16:30〜17:00
+        function isReportCheckTime() {
+          var d = new Date();
+          var mins = d.getHours() * 60 + d.getMinutes();
+          return (mins >= 12 * 60 && mins <= 12 * 60 + 45) || (mins >= 16 * 60 + 30 && mins <= 17 * 60);
+        }
+
+        function reportNum(v) {
+          return (v === null || v === undefined || v === '') ? '' : String(v);
+        }
+
+        // 未確定の項目は文字列でもオブジェクトでも読める形にそろえる
+        function unconfirmedText(it) {
+          if (it === null || it === undefined) return '';
+          if (typeof it !== 'object') return String(it);
+          var t = it.text || it.label || it.message || it.detail || '';
+          if (t) return String(t);
+          var parts = [];
+          ['model', 'kubun', 'kiban', 'stage', 'proc', 'status', 'reason'].forEach(function (k) {
+            if (it[k]) parts.push(String(it[k]));
+          });
+          return parts.length ? parts.join(' ') : '未確定の記録があります';
+        }
+
+        function renderReportCard() {
+          var dis = !canWrite ? ' disabled' : '';
+          var r = reportData;
+          var closed = !!(r && r.closed);
+          var reportJust = (justDoneCode === 'report' && (Date.now() - justDoneAt < 4000)) ? ' just-done' : '';
+          var h = '<section class="card' + reportJust + '" style="--stage:' + REPORT_STAGE.color + ';--stage-rgb:' + REPORT_STAGE.rgb + '">';
+          h += '<div class="card-head"><span class="stage-dot" aria-hidden="true"></span><span class="stage-name">今日の日報</span>';
+          if (isReportCheckTime()) h += '<span class="report-check-badge">確認の時間です</span>';
+          if (closed) h += '<span class="status-pill done">締め済み' + (r.closeTime ? ' ' + esc(r.closeTime) : '') + '</span>';
+          h += '</div>';
+
+          if (reportError) {
+            h += '<div class="report-error">集計を取得できませんでした</div>';
+          }
+
+          if (r) {
+            var meta = [];
+            if (r.date) meta.push('日付 <strong>' + esc(r.date) + '</strong>');
+            if (r.worker) meta.push('作業者 <strong>' + esc(r.worker) + '</strong>');
+            if (r.night) meta.push('<strong>夜勤</strong>');
+            if (meta.length) h += '<div class="report-meta">' + meta.join(' ・ ') + '</div>';
+
+            var rows = r.rows || [];
+            if (rows.length) {
+              h += '<div class="report-table-wrap"><table class="report-table"><thead><tr>' +
+                '<th style="width:17%">機種</th><th style="width:9%">区分</th><th style="width:14%">機番</th>' +
+                REPORT_COLS.map(function (c) { return '<th style="width:7.5%">' + esc(c) + '</th>'; }).join('') +
+                '</tr></thead><tbody>';
+              rows.forEach(function (row) {
+                var cells = row.cells || {};
+                h += '<tr><td class="model">' + esc(row.model || '') + '</td><td>' + esc(row.kubun || '') + '</td><td>' + esc(row.kiban || '') + '</td>';
+                REPORT_COLS.forEach(function (c) {
+                  h += '<td>' + esc(reportNum(cells[c])) + '</td>';
+                });
+                h += '</tr>';
+              });
+              h += '</tbody></table></div>';
+            } else {
+              h += '<div class="report-none">本表の記録はまだありません</div>';
+            }
+
+            h += '<div class="report-other">その他作業：' + esc(r.otherLabel || '') + ' ' + esc(reportNum(r.other)) + '分</div>';
+            if (r.otherItemized && r.otherItemized.length) {
+              var items = [];
+              r.otherItemized.forEach(function (it) {
+                if (typeof it === 'object' && it) {
+                  var lbl = it.label || it.name || it.text || '';
+                  var mins = (it.minutes !== undefined ? it.minutes : (it.time !== undefined ? it.time : it.value));
+                  items.push(esc(lbl) + (mins !== undefined && mins !== null && mins !== '' ? ' ' + esc(String(mins)) + '分' : ''));
+                } else if (it) {
+                  items.push(esc(String(it)));
+                }
+              });
+              if (items.length) h += '<div class="report-other-detail">' + items.join('<br>') + '</div>';
+            }
+            h += '<div class="report-totals">日報計 ' + esc(reportNum(r.honpyo)) + '分 / その他作業計 ' + esc(reportNum(r.other)) + '分 / 総計 ' + esc(reportNum(r.total)) + '分（定時 ' + esc(reportNum(r.teiji)) + '・残業 ' + esc(reportNum(r.zangyo)) + '）</div>';
+
+            if (r.unconfirmed && r.unconfirmed.length) {
+              h += '<div class="report-unconfirmed"><div class="report-unconfirmed-title">未確定</div><ul>';
+              r.unconfirmed.forEach(function (it) {
+                h += '<li>' + esc(unconfirmedText(it)) + '</li>';
+              });
+              h += '</ul></div>';
+            }
+
+            if (closed) {
+              h += '<div class="report-closed">締め済み' + (r.closeTime ? ' ' + esc(r.closeTime) : '') + '</div>';
+            }
+          } else if (!reportError) {
+            h += '<div class="free-note">「集計を見る」で今日のボタン記録を集計します</div>';
+          }
+
+          var getUi = actUi('report', 'get', '集計を見る');
+          var closeUi = actUi('report', 'close', reportConfirming ? '本当に締めますか？' : '締める');
+          h += '<button type="button" class="btn btn-start' + getUi.cls + '" data-rep-act="get"' + (getUi.dis || dis || (closed ? ' disabled' : '')) + '>' + getUi.html + '</button>';
+          h += '<button type="button" class="btn btn-sub ' + (reportConfirming ? 'btn-int' : 'btn-fix') + closeUi.cls + '" data-rep-act="close"' + (closeUi.dis || dis || (closed ? ' disabled' : '')) + '>' + closeUi.html + '</button>';
+          h += '<button type="button" class="btn btn-sub btn-done" data-rep-act="print"' + ((r && !isBusyKey('report')) ? '' : ' disabled') + '>出力（PDF）</button>';
+          h += '</section>';
+          return h;
+        }
+
+        // 日報の中継呼び出し: st=report / act=get|close。送信中は他のカードと
+        // 同じ流儀で actUi 経由のロック表示 (is-sending) になる。
+        function callReportRelay(act) {
+          if (!canWrite || isBusyKey('report')) return;
+          sending['report'] = true;
+          pendingAct['report'] = act;
+          render();
+          var qs = new URLSearchParams();
+          qs.set('key', KEY);
+          qs.set('w', WORKER);
+          qs.set('st', 'report');
+          qs.set('act', act);
+          jsonp(RELAY + (RELAY.indexOf('?') >= 0 ? '&' : '?') + qs.toString(), 20000,
+            function (resp) {
+              sending['report'] = false;
+              delete pendingAct['report'];
+              if (resp && resp.ok && resp.report) {
+                reportData = resp.report;
+                reportError = false;
+                if (act === 'close') {
+                  reportConfirming = false;
+                  if (reportConfirmTimer) { clearTimeout(reportConfirmTimer); reportConfirmTimer = null; }
+                  vibrate('done');
+                  flashSuccess('report');
+                  showToast('✓ 締めました ' + (resp.report.closeTime || nowHHMM()), false);
+                } else {
+                  vibrate('success');
+                }
+                render();
+              } else {
+                reportError = true;
+                vibrate('error');
+                render();
+              }
+            },
+            function () {
+              sending['report'] = false;
+              delete pendingAct['report'];
+              reportError = true;
+              vibrate('error');
+              render();
+            });
+        }
+
+        function bindReportEvents() {
+          if (!reportEl) return;
+          var btns = reportEl.querySelectorAll('[data-rep-act]');
+          Array.prototype.forEach.call(btns, function (btn) {
+            btn.addEventListener('click', function () {
+              var act = btn.getAttribute('data-rep-act');
+              if (act === 'get') {
+                reportConfirming = false;
+                if (reportConfirmTimer) { clearTimeout(reportConfirmTimer); reportConfirmTimer = null; }
+                callReportRelay('get');
+              } else if (act === 'close') {
+                if (!reportConfirming) {
+                  // 1回目: 確認のためボタン表示だけを変える (送信しない)
+                  reportConfirming = true;
+                  render();
+                  if (reportConfirmTimer) clearTimeout(reportConfirmTimer);
+                  reportConfirmTimer = setTimeout(function () {
+                    reportConfirming = false;
+                    reportConfirmTimer = null;
+                    render();
+                  }, 6000);
+                } else {
+                  // 2回目: 実際に締める
+                  reportConfirming = false;
+                  if (reportConfirmTimer) { clearTimeout(reportConfirmTimer); reportConfirmTimer = null; }
+                  callReportRelay('close');
+                }
+              } else if (act === 'print') {
+                if (!reportData) return;
+                printEl.innerHTML = buildReportPrintHtml(reportData);
+                window.print();
+              }
+            });
+          });
+        }
+
+        /* ---------- 日報の印刷様式 (紙の「工程別 作業時間記入表」・A4横) ---------- */
+        function splitModel(model) {
+          var m = /^([A-Za-z]+)([\s\S]*)$/.exec(String(model || ''));
+          if (!m) return { kishu: String(model || ''), gata: '' };
+          return { kishu: m[1], gata: m[2] };
+        }
+
+        function buildReportPrintHtml(r) {
+          var rows = r.rows || [];
+          var h = '<div class="p-band">工程別 作業時間記入表</div>';
+          h += '<div class="p-meta"><span>日付： ' + esc(r.date || '') + '</span>' +
+            '<span class="p-worker">作業者： ' + esc(r.worker || WORKER) + '</span>' +
+            '<span>※ 実施した工程の欄に、作業時間（分）のみ記入</span></div>';
+
+          h += '<table class="p-table"><colgroup>' +
+            '<col style="width:11%"><col style="width:7%"><col style="width:7%"><col style="width:13%">' +
+            '<col style="width:7.75%"><col style="width:7.75%"><col style="width:7.75%"><col style="width:7.75%">' +
+            '<col style="width:7.75%"><col style="width:7.75%"><col style="width:7.75%"><col style="width:7.75%">' +
+            '</colgroup><thead><tr>' +
+            '<th>機種</th><th>型式</th><th>区分</th><th>機番</th>' +
+            '<th>M<span class="p-th-sub">（マスキング）</span></th>' +
+            '<th>のせ<span class="p-th-sub">（搭載）</span></th>' +
+            '<th>A<span class="p-th-sub">（エアブロー）</span></th>' +
+            '<th>PM<span class="p-th-sub">（塗装マスキング）</span></th>' +
+            '<th>P<span class="p-th-sub">（塗装）</span></th>' +
+            '<th>F<span class="p-th-sub">（仕上げ）</span></th>' +
+            '<th>SA<span class="p-th-sub">（サブ組立）</span></th>' +
+            '<th>改造<span class="p-th-sub">（KSGタッチアップ）</span></th>' +
+            '</tr></thead><tbody>';
+          for (var i = 0; i < 20; i++) {
+            var row = rows[i] || null;
+            var cells = row ? (row.cells || {}) : {};
+            var sp = row ? splitModel(row.model || '') : { kishu: '', gata: '' };
+            h += '<tr>';
+            // 機種: 印刷済みの選択肢を小さく、実際の機種を大きく重ねる
+            h += '<td><div class="p-overlay"><div class="p-choices">HD HM WA WD<br>GD WT HS</div>' +
+              (sp.kishu ? '<div class="p-big">' + esc(sp.kishu) + '</div>' : '') + '</div></td>';
+            h += '<td>' + esc(sp.gata) + '</td>';
+            // 区分: 「F・R・--」を小さく、実際の区分を大きく重ねる
+            h += '<td><div class="p-overlay"><div class="p-choices">F・R・--</div>' +
+              (row && row.kubun ? '<div class="p-big">' + esc(row.kubun) + '</div>' : '') + '</div></td>';
+            // 機番: 5つの枠に1桁ずつ
+            var kibanStr = row ? String(row.kiban || '') : '';
+            h += '<td><div class="p-kiban-boxes">';
+            for (var b = 0; b < 5; b++) {
+              h += '<span>' + esc(kibanStr.charAt(b) || '') + '</span>';
+            }
+            h += '</div></td>';
+            REPORT_COLS.forEach(function (c) {
+              h += '<td>' + esc(reportNum(cells[c])) + '</td>';
+            });
+            h += '</tr>';
+          }
+          h += '</tbody></table>';
+
+          // 合計は様式の外 (下) に1行で出す
+          h += '<div class="p-totals">日報計 ' + esc(reportNum(r.honpyo)) + '分／その他作業計 ' + esc(reportNum(r.other)) + '分／総計 ' + esc(reportNum(r.total)) + '分／定時 ' + esc(reportNum(r.teiji)) + '分／残業 ' + esc(reportNum(r.zangyo)) + '分</div>';
+
+          h += '<div class="p-other-band"><span>その他作業（機種・号機に紐づかない作業）</span><span class="p-other-note">号機は「-」を記入</span></div>';
+          h += '<table class="p-other-table"><colgroup><col style="width:55%"><col style="width:20%"><col style="width:25%"></colgroup>' +
+            '<thead><tr><th>作業内容（機種欄）</th><th>号機</th><th>時間（分）</th></tr></thead><tbody>';
+          for (var j = 0; j < 6; j++) {
+            if (j === 0) {
+              h += '<tr><td class="p-other-label">' + esc(r.otherLabel || '') + '</td><td>-</td><td>' + esc(reportNum(r.other)) + '</td></tr>';
+            } else {
+              h += '<tr><td></td><td></td><td></td></tr>';
+            }
+          }
+          h += '</tbody></table>';
+
+          h += '<div class="p-footer">記入ルール：①1号機＝1行 ②実施した工程の時間だけ記入 ③時間は「分」で記入 ④未実施工程は空欄</div>';
+          var remark = 'ボタン記録から自動集計。';
+          if (r.closed && r.closeTime) remark += '締め時刻 ' + r.closeTime + '。';
+          remark += '休憩 ' + (r.breaks === null || r.breaks === undefined ? 0 : r.breaks) + '分を差し引いた。乾燥炉の時間は機械の時間のため含まない。';
+          h += '<div class="p-remark">' + esc(remark) + '</div>';
+          return h;
         }
 
         /* ---------- 塗装ブース 次ワーク設定カード (w=K10 のときだけ) ---------- */
