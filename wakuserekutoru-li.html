@@ -667,13 +667,26 @@
         }
 
         /* ---------- candidates (次のワークの候補) ---------- */
-        // 搭載順キュー: 見出し=シート17行目、ヘッダー=19行目、項目=20〜26行目。
-        // 機種・区分・機番の列はヘッダー行の見出し文字から探す (見つからなければ C/D/E 列)。
+        // gviz は空行を返さないため、固定の行番号で読むと位置がズレる。
+        // 候補は行番号ではなく、A列の見出し行を探して、その次の行から読む。
+        // どちらのリストも、空の行 (または別の見出し行) に当たったらそこで打ち切る。
+        function findHeaderRow(label) {
+          if (!sheetRows) return -1;
+          for (var i = 0; i < sheetRows.length; i++) {
+            if (cellVal(sheetRows[i], 0) === label) return i;
+          }
+          return -1;
+        }
+
+        // 搭載順キュー: A列が「順位」の見出し行の次の行から読む。
+        // 機種・区分・機番の列は見出し行の見出し文字から探す (見つからなければ C/D/E 列)。
         function queueCandidates() {
           var list = [];
           if (!sheetRows) return list;
+          var hIdx = findHeaderRow('順位');
+          if (hIdx < 0) return list;
           var ci = { model: 2, kubun: 3, kiban: 4 };
-          var header = sheetRows[18];
+          var header = sheetRows[hIdx];
           if (header && header.c) {
             for (var i = 0; i < header.c.length; i++) {
               var hv = cellVal(header, i);
@@ -682,31 +695,35 @@
               else if (hv.indexOf('機番') >= 0 || hv.indexOf('号機') >= 0) ci.kiban = i;
             }
           }
-          for (var rIdx = 19; rIdx <= 25; rIdx++) {
+          for (var rIdx = hIdx + 1; rIdx < sheetRows.length; rIdx++) {
             var row = sheetRows[rIdx];
-            if (!row) continue;
+            var aVal = cellVal(row, 0);
+            if (aVal === '順位' || aVal === '順番') break; // 別のリストの見出し行
             var model = cellVal(row, ci.model);
             var kubun = cellVal(row, ci.kubun);
             var kiban = cellVal(row, ci.kiban);
+            if (!model && !kubun && !kiban) break; // 空の行で打ち切り
             if (model || kiban) list.push({ model: model, kubun: kubun || '―', kiban: kiban });
           }
           return list;
         }
 
-        // 仕上げ待ちリスト: 「現在状況」タブの32〜38行目 (rows index 31〜37)。
+        // 仕上げ待ちリスト: A列が「順番」の見出し行の次の行から読む。
         // 各行: A列=順番 B列=機種 C列=区分 D列=機番 E列=乾燥完了の時刻。
-        // B列 (機種) が空の行は項目なしとして飛ばし、行の順番どおりに候補にする。
         function waitlistCandidates() {
           var list = [];
           if (!sheetRows) return list;
-          for (var rIdx = 31; rIdx <= 37; rIdx++) {
+          var hIdx = findHeaderRow('順番');
+          if (hIdx < 0) return list;
+          for (var rIdx = hIdx + 1; rIdx < sheetRows.length; rIdx++) {
             var row = sheetRows[rIdx];
-            if (!row) continue;
+            var aVal = cellVal(row, 0);
+            if (aVal === '順位' || aVal === '順番') break; // 別のリストの見出し行
             var model = cellVal(row, 1);
-            if (!model) continue;
             var kubun = cellVal(row, 2);
             var kiban = cellVal(row, 3);
-            list.push({ model: model, kubun: kubun || '―', kiban: kiban });
+            if (!model && !kubun && !kiban) break; // 空の行で打ち切り
+            if (model) list.push({ model: model, kubun: kubun || '―', kiban: kiban });
           }
           return list;
         }
@@ -729,7 +746,12 @@
           }
           (stage.candRows || []).forEach(function (idx) {
             var pr = parseRow(idx);
-            if (pr && (pr.status.indexOf('完了') >= 0 || pr.status.indexOf('終了') >= 0) && (pr.model || pr.kiban)) {
+            // 塗装マスキング (pmask) だけは、前工程が「設定済み」の段階でも候補に出す
+            // (エアブローと塗装マスキングは同じワークを同じ場所で続けて行うため)。
+            // 他の工程は従来どおり「完了」または「終了」のときだけ候補にする。
+            var statusOk = pr && (pr.status.indexOf('完了') >= 0 || pr.status.indexOf('終了') >= 0 ||
+              (stage.code === 'pmask' && pr.status.indexOf('設定済み') >= 0));
+            if (statusOk && (pr.model || pr.kiban)) {
               list.push({ model: pr.model || '', kubun: pr.kubun || '―', kiban: pr.kiban || '' });
             }
           });
