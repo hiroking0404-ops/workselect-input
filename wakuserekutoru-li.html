@@ -305,6 +305,13 @@
       .voice-cand.selected { background: var(--blue); border-color: #fff; color: #fff; }
       .voice-actions .btn { margin-top: 12px; }
       .btn-voice-cancel { background: var(--bg-soft); color: var(--ink-dim); border-color: var(--card-edge); }
+      /* 音声ボタンの下のステータス表示: 聞き取れなかった時などに理由を出す */
+      .voice-status {
+        margin-top: 10px; padding: 10px 12px; text-align: center;
+        font-size: 16px; font-weight: 700; line-height: 1.5;
+        background: #3a2d16; border: 1px solid #8a6420; color: #ffe1ae;
+        border-radius: 10px;
+      }
 
       /* ===== Candidate & manual input ===== */
       .cand-label, .manual-label { font-size: 16px; font-weight: 800; color: var(--ink-dim); margin-top: 16px; }
@@ -1147,9 +1154,38 @@
         // callRelay (同じパラメータ) で行う。取消は音声では受け付けない。
         var voiceRec = null;             // 実行中の SpeechRecognition
         var voiceListeningStage = null;  // 聞き取り中の工程コード
+        var voiceWatchdog = null;        // 聞き取りが固まった時に強制リセットするタイマー
+        var voiceStatus = {};            // code -> 音声ボタンの下に出すステータス文
         var voiceCtx = null;             // 確認モーダルの解釈結果
         var voiceEditOpen = false;       // モーダル内の「候補から選ぶ／直す」を開いているか
         var VOICE_ACT_LABEL = { start: '開始', done: '完了', int: '中断（不具合）', res: '再開' };
+        var VOICE_NO_RESULT_MSG = '聞き取れませんでした。もう一度お試しください';
+
+        // 聞き取り状態を通常に戻す。onend / onerror / 手動停止 / ウォッチドッグの
+        // どこから呼ばれても必ずここを通し、ボタン表示と状態をリセットする。
+        function resetVoiceState() {
+          if (voiceWatchdog) { clearTimeout(voiceWatchdog); voiceWatchdog = null; }
+          voiceRec = null;
+          voiceListeningStage = null;
+        }
+
+        function setVoiceStatus(code, msg) {
+          if (msg) voiceStatus[code] = msg;
+          else delete voiceStatus[code];
+        }
+
+        // 聞き取り中にもう一度押された時: onend の到着を待たず、その場で
+        // 認識を止めて即座に通常状態へ戻す (固まったままにしない)。
+        function stopVoiceInput() {
+          var rec = voiceRec;
+          resetVoiceState();
+          if (rec) {
+            try { rec.abort(); } catch (e) {
+              try { rec.stop(); } catch (e2) { /* noop */ }
+            }
+          }
+          render();
+        }
 
         function startVoiceInput(stage) {
           var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -1162,38 +1198,37 @@
             showToast('現在状況の読み込み中です。少し待ってからお試しください。', true);
             return;
           }
-          if (voiceRec) { try { voiceRec.abort(); } catch (e) { /* noop */ } voiceRec = null; }
+          // 二重起動防止: 聞き取り中は start() を再実行しない
+          if (voiceRec || voiceListeningStage) return;
           var rec;
           try { rec = new SR(); } catch (e) {
             vibrate('error');
-            showToast('このブラウザは音声認識に対応していません', true);
+            setVoiceStatus(stage.code, 'マイクを開始できませんでした');
+            render();
             return;
           }
           rec.lang = 'ja-JP';
           rec.interimResults = false;
           rec.continuous = false;
           rec.maxAlternatives = 1;
-          voiceRec = rec;
-          voiceListeningStage = stage.code;
-          vibrate('select');
-          render();
+          var gotResult = false;
           rec.onresult = function (ev) {
+            if (voiceRec !== rec) return;
+            gotResult = true;
             var text = '';
             try { text = (ev.results && ev.results[0] && ev.results[0][0]) ? (ev.results[0][0].transcript || '') : ''; } catch (e) { text = ''; }
-            if (voiceRec === rec) voiceRec = null;
-            voiceListeningStage = null;
+            resetVoiceState();
             if (text) {
               handleVoiceText(stage, text);
             } else {
               vibrate('error');
-              showToast('音声を聞き取れませんでした。もう一度お試しください。', true);
+              setVoiceStatus(stage.code, VOICE_NO_RESULT_MSG);
             }
             render();
           };
           rec.onerror = function (ev) {
             if (voiceRec !== rec) return;
-            voiceRec = null;
-            voiceListeningStage = null;
+            resetVoiceState();
             render();
             var err = ev && ev.error ? String(ev.error) : '';
             if (err === 'aborted') return;
@@ -1201,21 +1236,42 @@
             if (err === 'not-allowed' || err === 'service-not-allowed') {
               showToast('マイクの使用が許可されていません。ブラウザの設定を確認してください。', true);
             } else {
-              showToast('音声を聞き取れませんでした。もう一度お試しください。', true);
-            }
-          };
-          rec.onend = function () {
-            if (voiceRec === rec) {
-              voiceRec = null;
-              voiceListeningStage = null;
+              // no-speech / audio-capture 等、結果が得られなかった場合
+              setVoiceStatus(stage.code, VOICE_NO_RESULT_MSG);
               render();
             }
           };
-          try { rec.start(); } catch (e) {
-            voiceRec = null;
-            voiceListeningStage = null;
+          rec.onend = function () {
+            if (voiceRec !== rec) return;
+            var hadResult = gotResult;
+            resetVoiceState();
+            // 結果もエラーもなく終わった (音声なし等) 場合も通常状態に戻し、理由を出す
+            if (!hadResult) setVoiceStatus(stage.code, VOICE_NO_RESULT_MSG);
             render();
+          };
+          voiceRec = rec;
+          voiceListeningStage = stage.code;
+          setVoiceStatus(stage.code, '');
+          try {
+            rec.start();
+          } catch (e) {
+            resetVoiceState();
+            vibrate('error');
+            setVoiceStatus(stage.code, 'マイクを開始できませんでした');
+            render();
+            return;
           }
+          // ウォッチドッグ: 10秒たっても終了しない場合は自動で停止してリセットする
+          voiceWatchdog = setTimeout(function () {
+            if (voiceRec !== rec) return;
+            resetVoiceState();
+            try { rec.abort(); } catch (e) { /* noop */ }
+            vibrate('error');
+            setVoiceStatus(stage.code, VOICE_NO_RESULT_MSG);
+            render();
+          }, 10000);
+          vibrate('select');
+          render();
         }
 
         // 認識テキストの正規化: 全角英数字→半角、聞き間違い変換テーブル適用、漢数字→算用数字。
@@ -1690,7 +1746,10 @@
           if (stage.code === 'mask' || stage.code === 'load') {
             var vListening = (voiceListeningStage === stage.code);
             h += '<button type="button" class="btn btn-voice' + (vListening ? ' is-listening' : '') + '" data-voice="' + stage.code + '">' +
-              BICON.mic + (vListening ? '聞き取り中…' : '音声で入力') + '</button>';
+              BICON.mic + (vListening ? '聞き取り中…（押すと停止）' : '音声で入力') + '</button>';
+            if (voiceStatus[stage.code]) {
+              h += '<div class="voice-status" role="status">' + esc(voiceStatus[stage.code]) + '</div>';
+            }
           }
           h += '</section>';
           return h;
@@ -2605,14 +2664,15 @@
         }
 
         function bindCardEvents() {
-          // 音声入力ボタン (マスキング / 搭載): 聞き取り中にもう一度押すと停止する
+          // 音声入力ボタン (マスキング / 搭載): トグル式。聞き取り中にもう一度
+          // 押すと認識を止めて即座に通常状態へ戻す (onend の到着を待たない)。
           var vbtns = cardsEl.querySelectorAll('[data-voice]');
           Array.prototype.forEach.call(vbtns, function (btn) {
             btn.addEventListener('click', function () {
               var stage = stageByCode(btn.getAttribute('data-voice'));
               if (!stage) return;
-              if (voiceListeningStage === stage.code && voiceRec) {
-                try { voiceRec.stop(); } catch (e) { /* noop */ }
+              if (voiceListeningStage || voiceRec) {
+                stopVoiceInput();
                 return;
               }
               startVoiceInput(stage);
