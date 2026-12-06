@@ -182,7 +182,7 @@
       /* ===== Buttons: one big primary action; secondaries stacked below, never side by side ===== */
       /* 押下フィードバック: 沈み込み + 明るさ変化で「押せた」を即座に返す。
          送信中はパルス、成功時はトースト側で跳ねる (JSのバイブと連動)。 */
-      .btn, .cand-chip, .proc-chip, .refresh-btn, .btn-undo, .btn-clear {
+      .btn, .cand-chip, .proc-chip, .time-chip, .refresh-btn, .btn-undo, .btn-clear {
         -webkit-tap-highlight-color: transparent;
         touch-action: manipulation;
         transition: transform .07s ease, filter .12s ease, background-color .18s ease, box-shadow .18s ease, border-color .18s ease;
@@ -204,8 +204,8 @@
         box-shadow: 0 0 0 rgba(0,0,0,0), inset 0 2px 8px rgba(0,0,0,.35);
         filter: brightness(1.18);
       }
-      .cand-chip:active, .proc-chip:active,
-      .cand-chip.is-pressed, .proc-chip.is-pressed,
+      .cand-chip:active, .proc-chip:active, .time-chip:active,
+      .cand-chip.is-pressed, .proc-chip.is-pressed, .time-chip.is-pressed,
       .refresh-btn:active, .btn-undo:active { transform: scale(.97); filter: brightness(1.2); }
       /* 送信中は「押したボタンだけ」が分かるよう、色を落とした青灰色に変えて
          呼吸するように明滅させる。他のボタンは通常の disabled 表示のまま。 */
@@ -382,6 +382,21 @@
         -webkit-tap-highlight-color: transparent; touch-action: manipulation;
       }
       .report-pdf-link:active { filter: brightness(1.25); }
+      /* 締め時刻の選択チップ: 「締める」1回目タップで出す。選ぶと確認表示になる */
+      .report-time-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+      .time-chip {
+        flex: 1 1 28%; min-height: 52px; padding: 10px 6px;
+        background: var(--chip); border: 2px solid var(--card-edge); border-radius: 10px;
+        font-size: 17px; font-weight: 800; color: var(--ink-dim);
+        font-variant-numeric: tabular-nums; text-align: center;
+      }
+      .time-chip.selected {
+        border-color: #fff;
+        background: #2b6de8; color: #fff;
+        box-shadow: 0 0 0 2px #2b6de8, 0 4px 12px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.35);
+        animation: chipOn .22s cubic-bezier(.2,1.6,.4,1);
+      }
+      .time-chip.selected::before { content: "✓ "; font-weight: 900; }
 
       /* ===== 印刷専用エリア (工程別 作業時間記入表 / A4横) ===== */
       .print-area { display: none; }
@@ -597,6 +612,10 @@
         var reportError = false;     // 今日の日報: 直近の取得に失敗したか
         var reportConfirming = false; // 今日の日報: 「締める」の確認待ち (2回押し) か
         var reportConfirmTimer = null;
+        var reportChipsOpen = false;  // 今日の日報: 締め時刻チップを表示中か
+        var reportChipsPending = false; // 今日の日報: 集計取得後にチップを出す予約
+        var reportEndValue = null;    // 今日の日報: 選択した締め時刻 ('now' または 'HH:MM')
+        var reportEndLabel = '';      // 今日の日報: 選択した締め時刻の表示名
         var freeProc = null;         // 自由記録: 選択中の工程チップ (未選択は null)
         var freeManual = { model: '', gata: '', kubun: '―', kiban: '' }; // 自由記録: 手入力
         var freeProcErrorTimer = null;
@@ -659,7 +678,7 @@
           setTimeout(function () { btn.classList.remove('is-pressed'); }, 220);
           // 役割で振動の強さを変える。チップ類はONにする時とOFFに戻す時で変える:
           // ON = しっかり1回 (select)、OFF = 軽いタップ (tap) で指先でも区別できる。
-          if (btn.hasAttribute('data-cand') || btn.hasAttribute('data-fproc') || btn.hasAttribute('data-p-cand')) {
+          if (btn.hasAttribute('data-cand') || btn.hasAttribute('data-fproc') || btn.hasAttribute('data-p-cand') || btn.hasAttribute('data-rep-end')) {
             vibrate(btn.classList.contains('selected') ? 'tap' : 'select');
           } else if (btn.getAttribute('data-act') === 'start' || btn.getAttribute('data-r-act') === 'start' || btn.getAttribute('data-f-act') === 'start' || btn.getAttribute('data-p-act') === 'preset') {
             vibrate('start');
@@ -1460,6 +1479,45 @@
           return (v === null || v === undefined || v === '') ? '' : String(v);
         }
 
+        // 締め時刻チップの一覧: 定時 (昼勤16:45 / 夜勤4:45) のあと、
+        // 15分刻みで 昼勤は21:45まで / 夜勤は9:45まで。
+        // value は end パラメータ用の 'HH:MM'、label は確認表示用、chip はチップ表示用。
+        function reportEndTimes(night) {
+          var times = [];
+          var startH = night ? 4 : 16;
+          var endH = night ? 9 : 21;
+          times.push({ value: pad2(startH) + ':45', label: startH + ':45', chip: startH + ':45（定時）' });
+          for (var hh = startH + 1; hh <= endH; hh++) {
+            [0, 15, 30, 45].forEach(function (mm) {
+              times.push({ value: pad2(hh) + ':' + pad2(mm), label: hh + ':' + pad2(mm), chip: hh + ':' + pad2(mm) });
+            });
+          }
+          return times;
+        }
+
+        // 締めの選択状態 (チップ表示・選択中の時刻・確認待ち) をまとめて戻す
+        function resetReportCloseState() {
+          reportConfirming = false;
+          reportChipsOpen = false;
+          reportChipsPending = false;
+          reportEndValue = null;
+          reportEndLabel = '';
+          if (reportConfirmTimer) { clearTimeout(reportConfirmTimer); reportConfirmTimer = null; }
+        }
+
+        // 確認タイマー: 6秒たつとチップ表示ごと選択状態を戻す (従来の確認仕様)
+        function startReportConfirmTimer() {
+          if (reportConfirmTimer) clearTimeout(reportConfirmTimer);
+          reportConfirmTimer = setTimeout(function () {
+            reportConfirmTimer = null;
+            reportConfirming = false;
+            reportChipsOpen = false;
+            reportEndValue = null;
+            reportEndLabel = '';
+            render();
+          }, 6000);
+        }
+
         // 未確定の項目は文字列でもオブジェクトでも読める形にそろえる
         function unconfirmedText(it) {
           if (it === null || it === undefined) return '';
@@ -1545,8 +1603,21 @@
             h += '<div class="free-note">「集計を見る」で今日のボタン記録を集計します</div>';
           }
 
+          // 締め時刻の選択チップ: 「締める」1回目タップで表示する (まだ送信しない)。
+          // 先頭は「現在時刻」、続いて定時と15分刻みの時刻 (昼勤/夜勤で切り替え)。
+          if (r && reportChipsOpen && !closed) {
+            h += '<div class="cand-label">締める時刻</div>';
+            h += '<div class="report-time-chips" role="group" aria-label="締める時刻">';
+            h += '<button type="button" class="time-chip' + (reportEndValue === 'now' ? ' selected' : '') + '" data-rep-end="now" data-rep-end-label="現在時刻" aria-pressed="' + (reportEndValue === 'now' ? 'true' : 'false') + '">現在時刻</button>';
+            reportEndTimes(!!r.night).forEach(function (t) {
+              var on = reportEndValue === t.value;
+              h += '<button type="button" class="time-chip' + (on ? ' selected' : '') + '" data-rep-end="' + t.value + '" data-rep-end-label="' + t.label + '" aria-pressed="' + (on ? 'true' : 'false') + '">' + esc(t.chip) + '</button>';
+            });
+            h += '</div>';
+          }
+
           var getUi = actUi('report', 'get', '集計を見る');
-          var closeUi = actUi('report', 'close', reportConfirming ? '本当に締めますか？' : '締める');
+          var closeUi = actUi('report', 'close', reportConfirming ? (reportEndLabel + 'で締める') : '締める');
           h += '<button type="button" class="btn btn-start' + getUi.cls + '" data-rep-act="get"' + (getUi.dis || dis || (closed ? ' disabled' : '')) + '>' + getUi.html + '</button>';
           h += '<button type="button" class="btn btn-sub ' + (reportConfirming ? 'btn-int' : 'btn-fix') + closeUi.cls + '" data-rep-act="close"' + (closeUi.dis || dis || (closed ? ' disabled' : '')) + '>' + closeUi.html + '</button>';
           var printUi = actUi('report', 'pdf', '出力（PDF）');
@@ -1560,7 +1631,9 @@
 
         // 日報の中継呼び出し: st=report / act=get|close。送信中は他のカードと
         // 同じ流儀で actUi 経由のロック表示 (is-sending) になる。
-        function callReportRelay(act) {
+        // act=close で endValue ('HH:MM') があれば end パラメータを付けて
+        // 指定時刻で締める。'now' (現在時刻チップ) の場合は付けない。
+        function callReportRelay(act, endValue) {
           if (!canWrite || isBusyKey('report')) return;
           // 集計を取り直す/締めると内容が変わるため、生成済みPDFのリンクは破棄する
           reportPdfUrl = null;
@@ -1572,6 +1645,7 @@
           qs.set('w', WORKER);
           qs.set('st', 'report');
           qs.set('act', act);
+          if (act === 'close' && endValue && endValue !== 'now') qs.set('end', endValue);
           jsonp(RELAY + (RELAY.indexOf('?') >= 0 ? '&' : '?') + qs.toString(), 20000,
             function (resp) {
               sending['report'] = false;
@@ -1580,16 +1654,21 @@
                 reportData = resp.report;
                 reportError = false;
                 if (act === 'close') {
-                  reportConfirming = false;
-                  if (reportConfirmTimer) { clearTimeout(reportConfirmTimer); reportConfirmTimer = null; }
+                  resetReportCloseState();
                   vibrate('done');
                   flashSuccess('report');
                   showToast('✓ 締めました ' + (resp.report.closeTime || nowHHMM()), false);
                 } else {
+                  // 「締める」から集計を先読みした場合は、取得後にチップを出す
+                  if (reportChipsPending) {
+                    reportChipsPending = false;
+                    reportChipsOpen = true;
+                  }
                   vibrate('success');
                 }
                 render();
               } else {
+                reportChipsPending = false;
                 reportError = true;
                 vibrate('error');
                 render();
@@ -1598,16 +1677,17 @@
             function () {
               sending['report'] = false;
               delete pendingAct['report'];
+              reportChipsPending = false;
               reportError = true;
               vibrate('error');
               render();
             });
         }
 
-        // 「出力（PDF）」: まず中継 (st=report&act=pdf) にPDFを生成させ、
+        // 「出力（PDF）」: 中継 (st=report&act=pdf) にPDFを生成させ、
         // 返ってきた pdfUrl を新しいタブで開く。あわせてカード内に
         // 「PDFを開く」リンクを出す (ポップアップブロック時でも開ける)。
-        // 呼び出しに失敗したら従来の印刷用HTML + window.print() にフォールバックする。
+        // 生成に失敗したらエラーを表示して再試行できるようにする。
         function requestReportPdf() {
           if (!canWrite || !reportData || isBusyKey('report')) return;
           sending['report'] = true;
@@ -1618,13 +1698,12 @@
           qs.set('w', WORKER);
           qs.set('st', 'report');
           qs.set('act', 'pdf');
-          function fallbackPrint() {
+          function pdfFailed() {
             sending['report'] = false;
             delete pendingAct['report'];
+            vibrate('error');
+            showToast('PDFを生成できませんでした。もう一度押してください。', true);
             render();
-            if (!reportData) return;
-            printEl.innerHTML = buildReportPrintHtml(reportData);
-            window.print();
           }
           jsonp(RELAY + (RELAY.indexOf('?') >= 0 ? '&' : '?') + qs.toString(), 45000,
             function (resp) {
@@ -1636,40 +1715,55 @@
                 render();
                 window.open(reportPdfUrl, '_blank');
               } else {
-                fallbackPrint();
+                pdfFailed();
               }
             },
             function () {
-              fallbackPrint();
+              pdfFailed();
             });
         }
 
         function bindReportEvents() {
           if (!reportEl) return;
+          // 締め時刻チップ: 選ぶと締めボタンが「◯◯で締める」の確認表示になる
+          var endChips = reportEl.querySelectorAll('[data-rep-end]');
+          Array.prototype.forEach.call(endChips, function (chip) {
+            chip.addEventListener('click', function () {
+              reportEndValue = chip.getAttribute('data-rep-end');
+              reportEndLabel = chip.getAttribute('data-rep-end-label') || '';
+              reportConfirming = true;
+              render();
+              startReportConfirmTimer();
+            });
+          });
           var btns = reportEl.querySelectorAll('[data-rep-act]');
           Array.prototype.forEach.call(btns, function (btn) {
             btn.addEventListener('click', function () {
               var act = btn.getAttribute('data-rep-act');
               if (act === 'get') {
-                reportConfirming = false;
-                if (reportConfirmTimer) { clearTimeout(reportConfirmTimer); reportConfirmTimer = null; }
+                resetReportCloseState();
                 callReportRelay('get');
               } else if (act === 'close') {
-                if (!reportConfirming) {
-                  // 1回目: 確認のためボタン表示だけを変える (送信しない)
-                  reportConfirming = true;
+                if (reportConfirming) {
+                  // 2回目: 選択した時刻で実際に締める
+                  // (「現在時刻」チップのときは end を付けずに送る)
+                  var end = (reportEndValue && reportEndValue !== 'now') ? reportEndValue : null;
+                  resetReportCloseState();
+                  callReportRelay('close', end);
+                } else if (reportChipsOpen) {
+                  // チップ表示中にもう一度押すとチップを閉じる (送信しない)
+                  reportChipsOpen = false;
+                  reportEndValue = null;
+                  reportEndLabel = '';
                   render();
-                  if (reportConfirmTimer) clearTimeout(reportConfirmTimer);
-                  reportConfirmTimer = setTimeout(function () {
-                    reportConfirming = false;
-                    reportConfirmTimer = null;
-                    render();
-                  }, 6000);
+                } else if (!reportData) {
+                  // 集計がまだ無い場合は、先に集計を読んでからチップを出す
+                  reportChipsPending = true;
+                  callReportRelay('get');
                 } else {
-                  // 2回目: 実際に締める
-                  reportConfirming = false;
-                  if (reportConfirmTimer) { clearTimeout(reportConfirmTimer); reportConfirmTimer = null; }
-                  callReportRelay('close');
+                  // 1回目: 時刻の選択チップを表示する (まだ送信しない)
+                  reportChipsOpen = true;
+                  render();
                 }
               } else if (act === 'print') {
                 requestReportPdf();
