@@ -371,6 +371,17 @@
         background: var(--red-bg); border: 1px solid var(--red-edge); color: #ffd9d5;
         font-size: 16px; font-weight: 700; line-height: 1.5;
       }
+      /* 中継が生成したPDFへのリンク: ポップアップがブロックされても開けるよう常時表示する */
+      .report-pdf-link {
+        display: flex; align-items: center; justify-content: center;
+        min-height: 56px; margin-top: 10px; padding: 10px 12px;
+        border: 1px solid var(--blue); border-radius: 12px;
+        color: #a9c6ff; background: #16294d;
+        font-size: 19px; font-weight: 900; letter-spacing: .03em;
+        text-decoration: none; text-align: center;
+        -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+      }
+      .report-pdf-link:active { filter: brightness(1.25); }
 
       /* ===== 印刷専用エリア (工程別 作業時間記入表 / A4横) ===== */
       .print-area { display: none; }
@@ -582,6 +593,7 @@
         var presetSel = null;        // booth preset card: candidate selection
         var presetManual = { model: '', gata: '', kubun: '―', kiban: '' }; // booth preset card: manual input
         var reportData = null;       // 今日の日報: 中継から取得した集計 (未取得は null)
+        var reportPdfUrl = null;     // 今日の日報: 中継が生成したPDFのURL (未生成は null)
         var reportError = false;     // 今日の日報: 直近の取得に失敗したか
         var reportConfirming = false; // 今日の日報: 「締める」の確認待ち (2回押し) か
         var reportConfirmTimer = null;
@@ -1537,7 +1549,11 @@
           var closeUi = actUi('report', 'close', reportConfirming ? '本当に締めますか？' : '締める');
           h += '<button type="button" class="btn btn-start' + getUi.cls + '" data-rep-act="get"' + (getUi.dis || dis || (closed ? ' disabled' : '')) + '>' + getUi.html + '</button>';
           h += '<button type="button" class="btn btn-sub ' + (reportConfirming ? 'btn-int' : 'btn-fix') + closeUi.cls + '" data-rep-act="close"' + (closeUi.dis || dis || (closed ? ' disabled' : '')) + '>' + closeUi.html + '</button>';
-          h += '<button type="button" class="btn btn-sub btn-done" data-rep-act="print"' + ((r && !isBusyKey('report')) ? '' : ' disabled') + '>出力（PDF）</button>';
+          var printUi = actUi('report', 'pdf', '出力（PDF）');
+          h += '<button type="button" class="btn btn-sub btn-done' + printUi.cls + '" data-rep-act="print"' + (printUi.dis || ((r && !isBusyKey('report')) ? '' : ' disabled')) + '>' + printUi.html + '</button>';
+          if (reportPdfUrl) {
+            h += '<a class="report-pdf-link" href="' + esc(reportPdfUrl) + '" target="_blank" rel="noopener">PDFを開く</a>';
+          }
           h += '</section>';
           return h;
         }
@@ -1546,6 +1562,8 @@
         // 同じ流儀で actUi 経由のロック表示 (is-sending) になる。
         function callReportRelay(act) {
           if (!canWrite || isBusyKey('report')) return;
+          // 集計を取り直す/締めると内容が変わるため、生成済みPDFのリンクは破棄する
+          reportPdfUrl = null;
           sending['report'] = true;
           pendingAct['report'] = act;
           render();
@@ -1586,6 +1604,46 @@
             });
         }
 
+        // 「出力（PDF）」: まず中継 (st=report&act=pdf) にPDFを生成させ、
+        // 返ってきた pdfUrl を新しいタブで開く。あわせてカード内に
+        // 「PDFを開く」リンクを出す (ポップアップブロック時でも開ける)。
+        // 呼び出しに失敗したら従来の印刷用HTML + window.print() にフォールバックする。
+        function requestReportPdf() {
+          if (!canWrite || !reportData || isBusyKey('report')) return;
+          sending['report'] = true;
+          pendingAct['report'] = 'pdf';
+          render();
+          var qs = new URLSearchParams();
+          qs.set('key', KEY);
+          qs.set('w', WORKER);
+          qs.set('st', 'report');
+          qs.set('act', 'pdf');
+          function fallbackPrint() {
+            sending['report'] = false;
+            delete pendingAct['report'];
+            render();
+            if (!reportData) return;
+            printEl.innerHTML = buildReportPrintHtml(reportData);
+            window.print();
+          }
+          jsonp(RELAY + (RELAY.indexOf('?') >= 0 ? '&' : '?') + qs.toString(), 45000,
+            function (resp) {
+              if (resp && resp.ok && resp.pdfUrl) {
+                sending['report'] = false;
+                delete pendingAct['report'];
+                reportPdfUrl = String(resp.pdfUrl);
+                vibrate('success');
+                render();
+                window.open(reportPdfUrl, '_blank');
+              } else {
+                fallbackPrint();
+              }
+            },
+            function () {
+              fallbackPrint();
+            });
+        }
+
         function bindReportEvents() {
           if (!reportEl) return;
           var btns = reportEl.querySelectorAll('[data-rep-act]');
@@ -1614,9 +1672,7 @@
                   callReportRelay('close');
                 }
               } else if (act === 'print') {
-                if (!reportData) return;
-                printEl.innerHTML = buildReportPrintHtml(reportData);
-                window.print();
+                requestReportPdf();
               }
             });
           });
