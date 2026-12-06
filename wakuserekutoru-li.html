@@ -1161,6 +1161,17 @@
           } else if (state === 'preset') {
             h += renderPresetBody(stage, r, busy);
             h += undoBtn;
+          } else if (state === 'done') {
+            // 完了したワークは上に残して見せ、その下で次の入力を受け付ける
+            // (塗料交換カードと同じ考え方: 次の開始でボードの行は上書きされる)。
+            // 取り消しボタンは renderEmptyBody 側が末尾に出す。
+            var doneLabel = workLabel(r);
+            h += '<div class="work-line">' + (doneLabel ? esc(doneLabel) : '<span class="dim">ワーク未登録</span>') + '</div>';
+            var doneMeta = [];
+            if (r.start && r.start !== '―') doneMeta.push('開始 <strong>' + esc(r.start) + '</strong>');
+            if (elapsed != null) doneMeta.push('経過 <strong>' + Math.round(elapsed) + '分</strong>');
+            if (doneMeta.length) h += '<div class="meta-line">' + doneMeta.join(' ・ ') + '</div>';
+            h += renderEmptyBody(stage, busy, r);
           } else {
             // work present
             var label = workLabel(r);
@@ -1220,8 +1231,17 @@
           return h;
         }
 
-        function renderEmptyBody(stage, busy) {
+        // excludeWork: 完了直後のカードで、いま完了したワーク自身を候補から外す
+        // (前工程の行に完了として残っている間、同じワークが候補に再表示されるのを防ぐ)。
+        function renderEmptyBody(stage, busy, excludeWork) {
           var cands = getCandidates(stage);
+          if (excludeWork) {
+            cands = cands.filter(function (cand) {
+              return !(cand.model === (excludeWork.model || '') &&
+                (cand.kubun || '―') === (excludeWork.kubun || '―') &&
+                cand.kiban === (excludeWork.kiban || ''));
+            });
+          }
           var sel = selections[stage.code];
           var man = manual[stage.code] || { model: '', gata: '', kubun: '―', kiban: '' };
 
