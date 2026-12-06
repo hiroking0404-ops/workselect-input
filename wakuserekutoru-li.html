@@ -182,7 +182,7 @@
       /* ===== Buttons: one big primary action; secondaries stacked below, never side by side ===== */
       /* 押下フィードバック: 沈み込み + 明るさ変化で「押せた」を即座に返す。
          送信中はパルス、成功時はトースト側で跳ねる (JSのバイブと連動)。 */
-      .btn, .cand-chip, .proc-chip, .time-chip, .refresh-btn, .btn-undo, .btn-clear {
+      .btn, .cand-chip, .proc-chip, .time-wheel-item, .refresh-btn, .btn-undo, .btn-clear {
         -webkit-tap-highlight-color: transparent;
         touch-action: manipulation;
         transition: transform .07s ease, filter .12s ease, background-color .18s ease, box-shadow .18s ease, border-color .18s ease;
@@ -204,8 +204,8 @@
         box-shadow: 0 0 0 rgba(0,0,0,0), inset 0 2px 8px rgba(0,0,0,.35);
         filter: brightness(1.18);
       }
-      .cand-chip:active, .proc-chip:active, .time-chip:active,
-      .cand-chip.is-pressed, .proc-chip.is-pressed, .time-chip.is-pressed,
+      .cand-chip:active, .proc-chip:active, .time-wheel-item:active,
+      .cand-chip.is-pressed, .proc-chip.is-pressed, .time-wheel-item.is-pressed,
       .refresh-btn:active, .btn-undo:active { transform: scale(.97); filter: brightness(1.2); }
       /* 送信中は「押したボタンだけ」が分かるよう、色を落とした青灰色に変えて
          呼吸するように明滅させる。他のボタンは通常の disabled 表示のまま。 */
@@ -382,21 +382,69 @@
         -webkit-tap-highlight-color: transparent; touch-action: manipulation;
       }
       .report-pdf-link:active { filter: brightness(1.25); }
-      /* 締め時刻の選択チップ: 「締める」1回目タップで出す。選ぶと確認表示になる */
-      .report-time-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
-      .time-chip {
-        flex: 1 1 28%; min-height: 52px; padding: 10px 6px;
-        background: var(--chip); border: 2px solid var(--card-edge); border-radius: 10px;
-        font-size: 17px; font-weight: 800; color: var(--ink-dim);
+      /* 締め時刻のロール (ホイールピッカー): 「締める」1回目タップで出す。
+         上下にスクロールすると中央の枠に来た時刻が選ばれ、下の締めボタンが
+         「◯◯で締める」の確認表示になる。チップを全部並べるより一目で分かり、
+         場所も取らない。アイテムの高さ 52px / 表示高さ 180px は JS と揃える。 */
+      .report-wheel-wrap { margin-top: 10px; }
+      .report-wheel-hint {
+        font-size: 13px; font-weight: 700; color: var(--ink-faint);
+        text-align: center; letter-spacing: .06em; margin-bottom: 6px;
+      }
+      .time-wheel {
+        position: relative; height: 180px;
+        background: var(--field); border: 1.5px solid var(--card-edge);
+        border-radius: 14px; overflow: hidden;
+      }
+      .time-wheel-center {
+        position: absolute; left: 10px; right: 10px; top: 50%; height: 52px;
+        transform: translateY(-50%);
+        border-top: 2px solid var(--blue); border-bottom: 2px solid var(--blue);
+        background: rgba(43,109,232,.16); border-radius: 10px;
+        pointer-events: none; z-index: 2;
+      }
+      .time-wheel-fade {
+        position: absolute; left: 0; right: 0; height: 62px;
+        pointer-events: none; z-index: 1;
+      }
+      .time-wheel-fade.top { top: 0; background: linear-gradient(to bottom, var(--field) 8%, rgba(15,22,32,0)); }
+      .time-wheel-fade.bottom { bottom: 0; background: linear-gradient(to top, var(--field) 8%, rgba(15,22,32,0)); }
+      .time-wheel-scroll {
+        position: relative; z-index: 0; height: 100%;
+        overflow-y: auto; overflow-x: hidden;
+        overscroll-behavior: contain;
+        scroll-snap-type: y mandatory;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: none;
+        padding: 64px 0; /* (180 - 52) / 2 : 先頭と末尾も中央に来られるように */
+      }
+      .time-wheel-scroll::-webkit-scrollbar { display: none; }
+      .time-wheel-item {
+        display: flex; align-items: center; justify-content: center; gap: 7px;
+        width: 100%; height: 52px; padding: 0 12px;
+        background: transparent; border: none; border-radius: 0;
+        scroll-snap-align: center; scroll-snap-stop: always;
+        font-size: 20px; font-weight: 800; color: var(--ink-faint);
         font-variant-numeric: tabular-nums; text-align: center;
+        user-select: none; -webkit-user-select: none;
       }
-      .time-chip.selected {
-        border-color: #fff;
-        background: #2b6de8; color: #fff;
-        box-shadow: 0 0 0 2px #2b6de8, 0 4px 12px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.35);
-        animation: chipOn .22s cubic-bezier(.2,1.6,.4,1);
+      .time-wheel-item.selected { color: #fff; font-size: 27px; font-weight: 900; }
+      .time-wheel-item .wheel-sub {
+        font-size: 13px; font-weight: 900; letter-spacing: .04em;
+        color: var(--ink-faint);
       }
-      .time-chip.selected::before { content: "✓ "; font-weight: 900; }
+      .time-wheel-item.selected .wheel-sub {
+        color: #ffe1ae; background: #3a2d16; border: 1px solid #8a6420;
+        border-radius: 999px; padding: 2px 9px;
+      }
+      .time-wheel-current {
+        margin-top: 10px; text-align: center;
+        font-size: 16px; font-weight: 800; color: var(--ink-dim); line-height: 1.5;
+      }
+      .time-wheel-current strong { color: #fff; font-size: 20px; font-weight: 900; font-variant-numeric: tabular-nums; }
+      @media (prefers-reduced-motion: reduce) {
+        .time-wheel-scroll { scroll-behavior: auto; }
+      }
 
       /* ===== 印刷専用エリア (工程別 作業時間記入表 / A4横) ===== */
       .print-area { display: none; }
@@ -612,8 +660,8 @@
         var reportError = false;     // 今日の日報: 直近の取得に失敗したか
         var reportConfirming = false; // 今日の日報: 「締める」の確認待ち (2回押し) か
         var reportConfirmTimer = null;
-        var reportChipsOpen = false;  // 今日の日報: 締め時刻チップを表示中か
-        var reportChipsPending = false; // 今日の日報: 集計取得後にチップを出す予約
+        var reportChipsOpen = false;  // 今日の日報: 締め時刻のロールを表示中か
+        var reportChipsPending = false; // 今日の日報: 集計取得後にロールを出す予約
         var reportEndValue = null;    // 今日の日報: 選択した締め時刻 ('now' または 'HH:MM')
         var reportEndLabel = '';      // 今日の日報: 選択した締め時刻の表示名
         var freeProc = null;         // 自由記録: 選択中の工程チップ (未選択は null)
@@ -1479,9 +1527,9 @@
           return (v === null || v === undefined || v === '') ? '' : String(v);
         }
 
-        // 締め時刻チップの一覧: 定時 (昼勤16:45 / 夜勤4:45) のあと、
+        // 締め時刻の一覧 (ロール用): 定時 (昼勤16:45 / 夜勤4:45) のあと、
         // 15分刻みで 昼勤は21:45まで / 夜勤は9:45まで。
-        // value は end パラメータ用の 'HH:MM'、label は確認表示用、chip はチップ表示用。
+        // value は end パラメータ用の 'HH:MM'、label は確認表示用、chip はロール表示用。
         function reportEndTimes(night) {
           var times = [];
           var startH = night ? 4 : 16;
@@ -1495,7 +1543,19 @@
           return times;
         }
 
-        // 締めの選択状態 (チップ表示・選択中の時刻・確認待ち) をまとめて戻す
+        // ロールを開く: まだ時刻が選ばれていなければ「現在時刻」を中央の初期値にする。
+        // 開いた時点で下のボタンは「現在時刻で締める」の確認表示になる。
+        function openReportWheel() {
+          reportChipsOpen = true;
+          if (!reportEndValue) {
+            reportEndValue = 'now';
+            reportEndLabel = '現在時刻';
+          }
+          reportConfirming = true;
+          startReportConfirmTimer();
+        }
+
+        // 締めの選択状態 (ロール表示・選択中の時刻・確認待ち) をまとめて戻す
         function resetReportCloseState() {
           reportConfirming = false;
           reportChipsOpen = false;
@@ -1505,7 +1565,8 @@
           if (reportConfirmTimer) { clearTimeout(reportConfirmTimer); reportConfirmTimer = null; }
         }
 
-        // 確認タイマー: 6秒たつとチップ表示ごと選択状態を戻す (従来の確認仕様)
+        // 確認タイマー: ロールを回して選んでいる最中でも切れないよう30秒。
+        // 選ぶたびに数え直し、過ぎるとロール表示ごと選択状態を戻す。
         function startReportConfirmTimer() {
           if (reportConfirmTimer) clearTimeout(reportConfirmTimer);
           reportConfirmTimer = setTimeout(function () {
@@ -1515,7 +1576,7 @@
             reportEndValue = null;
             reportEndLabel = '';
             render();
-          }, 6000);
+          }, 30000);
         }
 
         // 未確定の項目は文字列でもオブジェクトでも読める形にそろえる
@@ -1603,16 +1664,28 @@
             h += '<div class="free-note">「集計を見る」で今日のボタン記録を集計します</div>';
           }
 
-          // 締め時刻の選択チップ: 「締める」1回目タップで表示する (まだ送信しない)。
+          // 締め時刻のロール: 「締める」1回目タップで表示する (まだ送信しない)。
+          // 上下にスクロールして中央の枠に合わせた時刻が選択になる。
           // 先頭は「現在時刻」、続いて定時と15分刻みの時刻 (昼勤/夜勤で切り替え)。
           if (r && reportChipsOpen && !closed) {
+            var wheelTimes = [{ value: 'now', label: '現在時刻', chip: '現在時刻' }].concat(reportEndTimes(!!r.night));
+            var wheelSelLabel = reportEndLabel || '現在時刻';
             h += '<div class="cand-label">締める時刻</div>';
-            h += '<div class="report-time-chips" role="group" aria-label="締める時刻">';
-            h += '<button type="button" class="time-chip' + (reportEndValue === 'now' ? ' selected' : '') + '" data-rep-end="now" data-rep-end-label="現在時刻" aria-pressed="' + (reportEndValue === 'now' ? 'true' : 'false') + '">現在時刻</button>';
-            reportEndTimes(!!r.night).forEach(function (t) {
+            h += '<div class="report-wheel-wrap">';
+            h += '<div class="report-wheel-hint">上下にスクロールして選ぶ</div>';
+            h += '<div class="time-wheel">';
+            h += '<div class="time-wheel-fade top" aria-hidden="true"></div><div class="time-wheel-fade bottom" aria-hidden="true"></div>';
+            h += '<div class="time-wheel-center" aria-hidden="true"></div>';
+            h += '<div class="time-wheel-scroll" id="reportWheelScroll" role="listbox" aria-label="締める時刻">';
+            wheelTimes.forEach(function (t, i) {
               var on = reportEndValue === t.value;
-              h += '<button type="button" class="time-chip' + (on ? ' selected' : '') + '" data-rep-end="' + t.value + '" data-rep-end-label="' + t.label + '" aria-pressed="' + (on ? 'true' : 'false') + '">' + esc(t.chip) + '</button>';
+              var isTeiji = t.chip && t.chip.indexOf('（定時）') >= 0;
+              var mainText = isTeiji ? t.label : t.chip;
+              h += '<button type="button" class="time-wheel-item' + (on ? ' selected' : '') + '" role="option" aria-selected="' + (on ? 'true' : 'false') + '" data-rep-end="' + esc(t.value) + '" data-rep-end-label="' + esc(t.label) + '" data-wheel-idx="' + i + '"><span>' + esc(mainText) + '</span>' + (isTeiji ? '<span class="wheel-sub">定時</span>' : '') + '</button>';
             });
+            h += '</div></div>';
+            h += '<div class="time-wheel-current" id="reportWheelCurrent">選択中：<strong>' + esc(wheelSelLabel) + '</strong></div>';
+            h += '<button type="button" class="btn-clear" data-rep-cancel="1">選択をやめる</button>';
             h += '</div>';
           }
 
@@ -1632,7 +1705,7 @@
         // 日報の中継呼び出し: st=report / act=get|close。送信中は他のカードと
         // 同じ流儀で actUi 経由のロック表示 (is-sending) になる。
         // act=close で endValue ('HH:MM') があれば end パラメータを付けて
-        // 指定時刻で締める。'now' (現在時刻チップ) の場合は付けない。
+        // 指定時刻で締める。'now' (ロールの現在時刻) の場合は付けない。
         function callReportRelay(act, endValue) {
           if (!canWrite || isBusyKey('report')) return;
           // 集計を取り直す/締めると内容が変わるため、生成済みPDFのリンクは破棄する
@@ -1659,10 +1732,10 @@
                   flashSuccess('report');
                   showToast('✓ 締めました ' + (resp.report.closeTime || nowHHMM()), false);
                 } else {
-                  // 「締める」から集計を先読みした場合は、取得後にチップを出す
+                  // 「締める」から集計を先読みした場合は、取得後にロールを出す
                   if (reportChipsPending) {
                     reportChipsPending = false;
-                    reportChipsOpen = true;
+                    openReportWheel();
                   }
                   vibrate('success');
                 }
@@ -1725,17 +1798,78 @@
 
         function bindReportEvents() {
           if (!reportEl) return;
-          // 締め時刻チップ: 選ぶと締めボタンが「◯◯で締める」の確認表示になる
-          var endChips = reportEl.querySelectorAll('[data-rep-end]');
-          Array.prototype.forEach.call(endChips, function (chip) {
-            chip.addEventListener('click', function () {
-              reportEndValue = chip.getAttribute('data-rep-end');
-              reportEndLabel = chip.getAttribute('data-rep-end-label') || '';
-              reportConfirming = true;
-              render();
-              startReportConfirmTimer();
+          // 締め時刻のロール: 中央の枠に来た時刻が選択になる。
+          // 再描画するとスクロール位置が飛ぶため、選択の反映は DOM を直接書き換え、
+          // 下の締めボタンも「◯◯で締める」の確認表示にその場で切り替える。
+          var WHEEL_ITEM_H = 52;
+          var wheelScroll = reportEl.querySelector('#reportWheelScroll');
+          var wheelItems = wheelScroll ? Array.prototype.slice.call(wheelScroll.querySelectorAll('[data-rep-end]')) : [];
+          function applyWheelSelection(idx) {
+            if (!wheelItems.length) return;
+            if (idx < 0) idx = 0;
+            if (idx > wheelItems.length - 1) idx = wheelItems.length - 1;
+            var item = wheelItems[idx];
+            var val = item.getAttribute('data-rep-end');
+            var lbl = item.getAttribute('data-rep-end-label') || '';
+            var changed = (reportEndValue !== val);
+            reportEndValue = val;
+            reportEndLabel = lbl;
+            reportConfirming = true;
+            wheelItems.forEach(function (it, i) {
+              var on = i === idx;
+              it.classList.toggle('selected', on);
+              it.setAttribute('aria-selected', on ? 'true' : 'false');
             });
-          });
+            var cur = reportEl.querySelector('#reportWheelCurrent');
+            if (cur) {
+              cur.textContent = '';
+              cur.appendChild(document.createTextNode('選択中：'));
+              var st = document.createElement('strong');
+              st.textContent = lbl;
+              cur.appendChild(st);
+            }
+            var closeBtn = reportEl.querySelector('[data-rep-act="close"]');
+            if (closeBtn && !isBusyKey('report')) {
+              closeBtn.textContent = lbl + 'で締める';
+              closeBtn.classList.remove('btn-fix');
+              closeBtn.classList.add('btn-int');
+            }
+            if (changed) startReportConfirmTimer();
+          }
+          if (wheelScroll && wheelItems.length) {
+            // 初期位置: 選択中のアイテムを中央に合わせる (scrollTop = idx × アイテム高)
+            var initIdx = 0;
+            wheelItems.forEach(function (it, i) {
+              if (it.getAttribute('data-rep-end') === reportEndValue) initIdx = i;
+            });
+            wheelScroll.scrollTop = initIdx * WHEEL_ITEM_H;
+            var wheelRaf = 0;
+            wheelScroll.addEventListener('scroll', function () {
+              if (wheelRaf) return;
+              wheelRaf = requestAnimationFrame(function () {
+                wheelRaf = 0;
+                applyWheelSelection(Math.round(wheelScroll.scrollTop / WHEEL_ITEM_H));
+              });
+            }, { passive: true });
+            wheelItems.forEach(function (item, i) {
+              item.addEventListener('click', function () {
+                // タップしたアイテムを中央へ滑らかに持っていく (snapで最終位置が決まる)
+                try {
+                  wheelScroll.scrollTo({ top: i * WHEEL_ITEM_H, behavior: 'smooth' });
+                } catch (e) {
+                  wheelScroll.scrollTop = i * WHEEL_ITEM_H;
+                }
+                applyWheelSelection(i);
+              });
+            });
+          }
+          var cancelBtn = reportEl.querySelector('[data-rep-cancel]');
+          if (cancelBtn) {
+            cancelBtn.addEventListener('click', function () {
+              resetReportCloseState();
+              render();
+            });
+          }
           var btns = reportEl.querySelectorAll('[data-rep-act]');
           Array.prototype.forEach.call(btns, function (btn) {
             btn.addEventListener('click', function () {
@@ -1745,24 +1879,24 @@
                 callReportRelay('get');
               } else if (act === 'close') {
                 if (reportConfirming) {
-                  // 2回目: 選択した時刻で実際に締める
-                  // (「現在時刻」チップのときは end を付けずに送る)
+                  // 2回目: ロールで選択した時刻で実際に締める
+                  // (「現在時刻」のときは end を付けずに送る)
                   var end = (reportEndValue && reportEndValue !== 'now') ? reportEndValue : null;
                   resetReportCloseState();
                   callReportRelay('close', end);
                 } else if (reportChipsOpen) {
-                  // チップ表示中にもう一度押すとチップを閉じる (送信しない)
+                  // ロール表示中 (未選択) にもう一度押すとロールを閉じる (送信しない)
                   reportChipsOpen = false;
                   reportEndValue = null;
                   reportEndLabel = '';
                   render();
                 } else if (!reportData) {
-                  // 集計がまだ無い場合は、先に集計を読んでからチップを出す
+                  // 集計がまだ無い場合は、先に集計を読んでからロールを出す
                   reportChipsPending = true;
                   callReportRelay('get');
                 } else {
-                  // 1回目: 時刻の選択チップを表示する (まだ送信しない)
-                  reportChipsOpen = true;
+                  // 1回目: 時刻のロールを表示する (まだ送信しない)
+                  openReportWheel();
                   render();
                 }
               } else if (act === 'print') {
