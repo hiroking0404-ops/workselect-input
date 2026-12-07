@@ -367,6 +367,7 @@
         font-size: 19px; font-weight: 700; padding: 8px 10px;
       }
       .manual-grid input { -webkit-appearance: none; appearance: none; }
+      .manual-grid select:disabled { opacity: .55; }
 
       /* ===== 自由記録カード ===== */
       .free-note { font-size: 14px; color: var(--ink-dim); margin-top: 8px; line-height: 1.5; }
@@ -733,8 +734,12 @@
         var sheetRows = null;        // raw gviz rows
         var selections = {};         // code -> {model,kubun,kiban,source}
         var manual = {};             // code -> {model,gata,kubun,kiban}
+        var manual2 = {};            // code -> {gata,kubun,kiban} 手入力の2台目 (HMセット用)
+        var activeUnit2 = {};        // code -> {model,kubun,kiban} 作業中セットの2台目 (開始〜取消の全送信に model2 として同梱する)
         var presetSel = null;        // booth preset card: candidate selection
         var presetManual = { model: '', gata: '', kubun: '―', kiban: '' }; // booth preset card: manual input
+        var presetManual2 = { gata: '', kubun: 'R', kiban: '' }; // booth preset card: 手入力の2台目 (HMセット用)
+        var presetSetUnit2 = null;   // 設定済みセットの2台目 (開始時に model2 として同梱して送る)
         var reportData = null;       // 今日の日報: 中継から取得した集計 (未取得は null)
         var reportPdfUrl = null;     // 今日の日報: 中継が生成したPDFのURL (未生成は null)
         var reportError = false;     // 今日の日報: 直近の取得に失敗したか
@@ -1108,7 +1113,9 @@
 
         /* ---------- relay calls ---------- */
         // sendKey: sending-state key when it must differ from the stage code.
-        function callRelay(stage, act, work, sendKey) {
+        // work2: セットの2台目。あれば同じ送信に model2/kubun2/kiban2 として同梱し、
+        // 中継が同じ操作・同じ時刻で2台目の記録も追加する (ボードの行は1台目だけ)。
+        function callRelay(stage, act, work, sendKey, work2) {
           var key = sendKey || stage.code;
           if (!canWrite || isBusyKey(key)) return;
           sending[key] = true;
@@ -1124,6 +1131,11 @@
             qs.set('kubun', work.kubun || '');
             qs.set('kiban', work.kiban || '');
           }
+          if (work2) {
+            qs.set('model2', work2.model || '');
+            qs.set('kubun2', work2.kubun || '');
+            qs.set('kiban2', work2.kiban || '');
+          }
           jsonp(RELAY + (RELAY.indexOf('?') >= 0 ? '&' : '?') + qs.toString(), 20000,
             function (resp) {
               sending[key] = false;
@@ -1135,7 +1147,7 @@
                   if (act === 'undo') delete lastOp[stage.code];
                 }
                 if (act === 'start') delete selections[stage.code];
-                if (act === 'preset') { presetSel = null; presetManual = { model: '', gata: '', kubun: '―', kiban: '' }; }
+                if (act === 'preset') { presetSel = null; presetManual = { model: '', gata: '', kubun: '―', kiban: '' }; presetManual2 = { gata: '', kubun: 'R', kiban: '' }; }
                 // 成功の手応え: 完了は強め、開始・その他は成功パターンで振動 + カードを緑に光らせる
                 if (act === 'done') vibrate('done'); else vibrate('success');
                 flashSuccess(stage.code);
@@ -1831,14 +1843,44 @@
             '<input id="m-kiban-' + stage.code + '" data-manual="' + stage.code + '" data-field="kiban" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="数字" value="' + esc(man.kiban) + '"></div>' +
             '</div>';
 
+          // HMのセット塗装は2台で1組 (例: HM300 F + HM400 R)。
+          // 機種にHMを選んだときだけ2台目の入力欄を出し、開始から取消までの
+          // 全ての送信に2台目を model2 として同梱して1回で送る。
+          if (man.model === 'HM') {
+            if (!manual2[stage.code]) manual2[stage.code] = { gata: '', kubun: (man.kubun === 'R' ? 'F' : 'R'), kiban: '' };
+            var man2v = manual2[stage.code];
+            h += '<div class="manual-label">手入力（2台目・セット）</div>';
+            h += '<div class="manual-grid">' +
+              '<div><label>機種</label>' +
+              '<select disabled aria-label="2台目の機種"><option>HM</option></select></div>' +
+              '<div><label for="m2-gata-' + stage.code + '">型式</label>' +
+              '<input id="m2-gata-' + stage.code + '" data-manual2="' + stage.code + '" data-field2="gata" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="数字" value="' + esc(man2v.gata || '') + '"></div>' +
+              '<div><label for="m2-kubun-' + stage.code + '">区分</label>' +
+              '<select id="m2-kubun-' + stage.code + '" data-manual2="' + stage.code + '" data-field2="kubun">' +
+              ['F', 'R', '―'].map(function (k) {
+                return '<option value="' + k + '"' + (man2v.kubun === k ? ' selected' : '') + '>' + k + '</option>';
+              }).join('') +
+              '</select></div>' +
+              '<div><label for="m2-kiban-' + stage.code + '">機番</label>' +
+              '<input id="m2-kiban-' + stage.code + '" data-manual2="' + stage.code + '" data-field2="kiban" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="数字" value="' + esc(man2v.kiban) + '"></div>' +
+              '</div>';
+          }
+
           // resolve effective selection: explicit candidate selection wins; else complete manual input
           var effective = null;
           if (sel && sel.source === 'cand') effective = sel;
           else if (man.model && man.kiban) effective = { model: man.model + (man.gata || ''), kubun: man.kubun || '―', kiban: man.kiban, source: 'manual' };
 
+          // 2台目: 手入力で機番まで入っていればセットの2台目として扱う
+          var unit2 = null;
+          if (effective && effective.source === 'manual' && man.model === 'HM') {
+            var man2u = manual2[stage.code] || { gata: '', kubun: 'R', kiban: '' };
+            if (man2u.kiban) unit2 = { model: 'HM' + (man2u.gata || ''), kubun: man2u.kubun || '―', kiban: man2u.kiban };
+          }
+
           if (effective) {
             var startUi2 = actUi(stage.code, 'start', ICONS[stage.icon] + '開始');
-            h += '<div class="selected-note">' + esc(workLabel(effective)) + '</div>';
+            h += '<div class="selected-note">' + esc(workLabel(effective)) + (unit2 ? ' ＋ ' + esc(workLabel(unit2)) + '（セット）' : '') + '</div>';
             h += '<button type="button" class="btn btn-start' + startUi2.cls + '" data-act="start" data-stage="' + stage.code + '"' + (startUi2.dis || (!canWrite ? ' disabled' : '')) + '>' + startUi2.html + '</button>';
             if (sel && sel.source === 'cand') {
               h += '<button type="button" class="btn-clear" data-clear="' + stage.code + '">選択をやめる</button>';
@@ -2742,7 +2784,7 @@
             h += '<div class="auto-note">塗装中は設定できません</div>';
           } else if (state === 'preset') {
             h += '<div class="cand-label">設定中のワーク</div>';
-            h += '<div class="work-line big">' + esc(workLabel(r)) + '</div>';
+            h += '<div class="work-line big">' + esc(workLabel(r)) + (presetSetUnit2 ? ' ＋ ' + esc(workLabel(presetSetUnit2)) + '（セット）' : '') + '</div>';
             var pClearUi = actUi('booth', 'presetclear', '設定を取り消す');
             h += '<button type="button" class="btn btn-int' + pClearUi.cls + '" data-p-act="presetclear"' + (pClearUi.dis || (!canWrite ? ' disabled' : '')) + '>' + pClearUi.html + '</button>';
           } else {
@@ -2780,10 +2822,33 @@
               '<input id="p-kiban" data-pmanual="kiban" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="数字" value="' + esc(presetManual.kiban) + '"></div>' +
               '</div>';
 
+            // HMセットは2台分まとめて設定できるようにする (開始時に model2 として同梱して送る)
+            if (presetManual.model === 'HM') {
+              h += '<div class="manual-label">手入力（2台目・セット）</div>';
+              h += '<div class="manual-grid">' +
+                '<div><label>機種</label>' +
+                '<select disabled aria-label="2台目の機種"><option>HM</option></select></div>' +
+                '<div><label for="p2-gata">型式</label>' +
+                '<input id="p2-gata" data-pmanual2="gata" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="数字" value="' + esc(presetManual2.gata || '') + '"></div>' +
+                '<div><label for="p2-kubun">区分</label>' +
+                '<select id="p2-kubun" data-pmanual2="kubun">' +
+                ['F', 'R', '―'].map(function (k) {
+                  return '<option value="' + k + '"' + (presetManual2.kubun === k ? ' selected' : '') + '>' + k + '</option>';
+                }).join('') +
+                '</select></div>' +
+                '<div><label for="p2-kiban">機番</label>' +
+                '<input id="p2-kiban" data-pmanual2="kiban" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="数字" value="' + esc(presetManual2.kiban) + '"></div>' +
+                '</div>';
+            }
+
             var effective = presetSel ? presetSel :
               (presetManual.model && presetManual.kiban) ? { model: presetManual.model + (presetManual.gata || ''), kubun: presetManual.kubun || '―', kiban: presetManual.kiban } : null;
+            var pUnit2 = null;
+            if (effective && !presetSel && presetManual.model === 'HM' && presetManual2.kiban) {
+              pUnit2 = { model: 'HM' + (presetManual2.gata || ''), kubun: presetManual2.kubun || '―', kiban: presetManual2.kiban };
+            }
             if (effective) {
-              h += '<div class="selected-note">' + esc(workLabel(effective)) + '</div>';
+              h += '<div class="selected-note">' + esc(workLabel(effective)) + (pUnit2 ? ' ＋ ' + esc(workLabel(pUnit2)) + '（セット）' : '') + '</div>';
               var pSetUi = actUi('booth', 'preset', ICONS.spray + '設定する');
               h += '<button type="button" class="btn btn-start' + pSetUi.cls + '" data-p-act="preset"' + (pSetUi.dis || (!canWrite ? ' disabled' : '')) + '>' + pSetUi.html + '</button>';
               if (presetSel) h += '<button type="button" class="btn-clear" data-p-clear="1">選択をやめる</button>';
@@ -2805,11 +2870,17 @@
             btn.addEventListener('click', function () {
               var act = btn.getAttribute('data-p-act');
               if (act === 'presetclear') {
+                presetSetUnit2 = null;
                 callRelay(booth, 'presetclear');
               } else if (act === 'preset') {
                 var work = presetSel ? presetSel :
                   (presetManual.model && presetManual.kiban) ? { model: presetManual.model + (presetManual.gata || ''), kubun: presetManual.kubun || '―', kiban: presetManual.kiban } : null;
-                if (work) callRelay(booth, 'preset', work);
+                if (work) {
+                  // HMセット: 2台目が入っていれば保持しておき、開始時に model2 として同梱して送る
+                  presetSetUnit2 = (!presetSel && presetManual.model === 'HM' && presetManual2.kiban)
+                    ? { model: 'HM' + (presetManual2.gata || ''), kubun: presetManual2.kubun || '―', kiban: presetManual2.kiban } : null;
+                  callRelay(booth, 'preset', work);
+                }
               }
             });
           });
@@ -2841,6 +2912,24 @@
                 if (field === 'kiban' || field === 'gata') {
                   var el = document.getElementById(field === 'kiban' ? 'p-kiban' : 'p-gata');
                   if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); }
+                }
+              }
+            });
+          });
+          // 手入力 (2台目: HMセット用)。1台目と同じ流儀で扱う。
+          var fields2 = presetEl.querySelectorAll('[data-pmanual2]');
+          Array.prototype.forEach.call(fields2, function (f) {
+            var evt = f.tagName === 'SELECT' ? 'change' : 'input';
+            f.addEventListener(evt, function () {
+              var field = f.getAttribute('data-pmanual2');
+              presetManual2[field] = f.value.trim();
+              if (field === 'kiban' || field === 'gata') presetManual2[field] = f.value.replace(/[^0-9]/g, '');
+              if (presetSel) presetSel = null;
+              if (f.tagName === 'SELECT' || (field === 'kiban' && presetManual2[field].length >= 4) || (field === 'gata' && presetManual2[field].length >= 3)) {
+                render();
+                if (field === 'kiban' || field === 'gata') {
+                  var el2 = document.getElementById(field === 'kiban' ? 'p2-kiban' : 'p2-gata');
+                  if (el2) { el2.focus(); el2.setSelectionRange(el2.value.length, el2.value.length); }
                 }
               }
             });
@@ -2878,18 +2967,44 @@
                 var rowNow = parseRow(stage.row);
                 if (rowNow && stageState(rowNow) === 'preset') {
                   // 設定済み: send the preset work values to the relay unchanged
-                  callRelay(stage, 'start', { model: rowNow.model || '', kubun: rowNow.kubun || '', kiban: rowNow.kiban || '' });
+                  var presetWork = { model: rowNow.model || '', kubun: rowNow.kubun || '', kiban: rowNow.kiban || '' };
+                  // HMセットで設定されていた場合は、2台目を同じ送信に model2 として
+                  // 同梱して開始し、以後の完了・中断・再開・取消でも同梱できるよう
+                  // 作業中の2台目として保持を引き継ぐ。
+                  var pUnit2 = (stage.code === 'booth') ? presetSetUnit2 : null;
+                  if (stage.code === 'booth') {
+                    presetSetUnit2 = null;
+                    if (pUnit2) activeUnit2[stage.code] = pUnit2;
+                    else delete activeUnit2[stage.code];
+                  }
+                  callRelay(stage, 'start', presetWork, null, pUnit2);
                   return;
                 }
                 var sel = selections[stage.code];
                 var man = manual[stage.code] || {};
                 var work = (sel && sel.source === 'cand') ? sel :
                   (man.model && man.kiban) ? { model: man.model + (man.gata || ''), kubun: man.kubun || '―', kiban: man.kiban } : null;
-                if (work) callRelay(stage, 'start', work);
+                if (work) {
+                  // HMセット: 手入力で2台目まで入っていれば、2台目を同じ送信に
+                  // model2 として同梱して1回で送る (2回に分けて送らない)。
+                  // 以後の完了・中断・再開・取消でも同じ2台目を同梱できるよう、
+                  // 作業中の2台目として保持しておく。2台目が無ければ保持を消す。
+                  var unit2 = null;
+                  if (!(sel && sel.source === 'cand') && man.model === 'HM') {
+                    var man2s = manual2[stage.code] || {};
+                    if (man2s.kiban) unit2 = { model: 'HM' + (man2s.gata || ''), kubun: man2s.kubun || '―', kiban: man2s.kiban };
+                  }
+                  if (unit2) activeUnit2[stage.code] = unit2;
+                  else delete activeUnit2[stage.code];
+                  callRelay(stage, 'start', work, null, unit2);
+                }
               } else {
                 var r = parseRow(stage.row);
                 var w = r ? { model: r.model || '', kubun: r.kubun || '', kiban: r.kiban || '' } : null;
-                callRelay(stage, act, w);
+                // セット作業中は、完了・中断・再開・修正・取消でも保持中の2台目を
+                // 同じ送信に model2 として同梱する。ボードの行から読めるのは
+                // 1台目だけなので、2台目は開始時に保持したものを使う。
+                callRelay(stage, act, w, null, activeUnit2[stage.code] || null);
               }
             });
           });
@@ -2939,6 +3054,25 @@
                 if (field === 'kiban' || field === 'gata') {
                   var el = document.getElementById(field === 'kiban' ? 'm-kiban-' + code : 'm-gata-' + code);
                   if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); }
+                }
+              }
+            });
+          });
+          // manual inputs (2台目: HMセット用)。1台目と同じ流儀で扱う。
+          var fields2 = cardsEl.querySelectorAll('[data-manual2]');
+          Array.prototype.forEach.call(fields2, function (f) {
+            var evt = f.tagName === 'SELECT' ? 'change' : 'input';
+            f.addEventListener(evt, function () {
+              var code = f.getAttribute('data-manual2');
+              var field = f.getAttribute('data-field2');
+              if (!manual2[code]) manual2[code] = { gata: '', kubun: 'R', kiban: '' };
+              manual2[code][field] = f.value.trim();
+              if (field === 'kiban' || field === 'gata') manual2[code][field] = f.value.replace(/[^0-9]/g, '');
+              if (f.tagName === 'SELECT' || (field === 'kiban' && manual2[code][field].length >= 4) || (field === 'gata' && manual2[code][field].length >= 3)) {
+                render();
+                if (field === 'kiban' || field === 'gata') {
+                  var el2 = document.getElementById(field === 'kiban' ? 'm2-kiban-' + code : 'm2-gata-' + code);
+                  if (el2) { el2.focus(); el2.setSelectionRange(el2.value.length, el2.value.length); }
                 }
               }
             });
