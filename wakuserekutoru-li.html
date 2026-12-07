@@ -182,7 +182,7 @@
       /* ===== Buttons: one big primary action; secondaries stacked below, never side by side ===== */
       /* 押下フィードバック: 沈み込み + 明るさ変化で「押せた」を即座に返す。
          送信中はパルス、成功時はトースト側で跳ねる (JSのバイブと連動)。 */
-      .btn, .cand-chip, .proc-chip, .time-wheel-item, .refresh-btn, .btn-undo, .btn-clear {
+      .btn, .cand-chip, .proc-chip, .time-wheel-item, .refresh-btn, .btn-undo, .btn-clear, .free-edit-btn {
         -webkit-tap-highlight-color: transparent;
         touch-action: manipulation;
         transition: transform .07s ease, filter .12s ease, background-color .18s ease, box-shadow .18s ease, border-color .18s ease;
@@ -206,7 +206,7 @@
       }
       .cand-chip:active, .proc-chip:active, .time-wheel-item:active,
       .cand-chip.is-pressed, .proc-chip.is-pressed, .time-wheel-item.is-pressed,
-      .refresh-btn:active, .btn-undo:active { transform: scale(.97); filter: brightness(1.2); }
+      .refresh-btn:active, .btn-undo:active, .free-edit-btn:active { transform: scale(.97); filter: brightness(1.2); }
       /* 送信中は「押したボタンだけ」が分かるよう、色を落とした青灰色に変えて
          呼吸するように明滅させる。他のボタンは通常の disabled 表示のまま。 */
       .btn.is-sending, .btn-undo.is-sending {
@@ -254,7 +254,7 @@
         font-size: 15px; font-weight: 700; text-decoration: underline;
       }
       @media (prefers-reduced-motion: reduce) {
-        .btn, .cand-chip, .proc-chip, .refresh-btn, .btn-undo, .btn-clear { transition: none; }
+        .btn, .cand-chip, .proc-chip, .refresh-btn, .btn-undo, .btn-clear, .free-edit-btn { transition: none; }
         .btn:active, .btn.is-pressed, .cand-chip:active, .proc-chip:active { transform: none; }
         .btn.is-sending, .btn.is-success, .btn-undo.is-sending, .btn-undo.is-success, .card.just-done, #toast:not([hidden]), .status-pill.working::before { animation: none; }
       }
@@ -403,6 +403,46 @@
       @media (prefers-reduced-motion: reduce) {
         .free-procs.error { animation: none; }
       }
+
+      /* ===== 自由記録: 作業名の自由入力欄 / 記録中の固定表示 ===== */
+      .free-custom { margin-top: 10px; }
+      .free-custom[hidden] { display: none; }
+      .free-custom input {
+        width: 100%; min-height: 58px; background: var(--field);
+        border: 1px solid var(--card-edge); border-radius: 10px;
+        font-size: 19px; font-weight: 700; padding: 8px 12px;
+        -webkit-appearance: none; appearance: none;
+      }
+      .free-locked {
+        margin-top: 10px; text-align: center;
+        font-size: 21px; font-weight: 900; color: #fff; line-height: 1.4;
+        background: rgba(var(--stage-rgb), .20); border: 1px dashed rgba(var(--stage-rgb), .8);
+        border-radius: 10px; padding: 12px;
+      }
+      .free-locked-sub { display: block; font-size: 13px; font-weight: 700; color: var(--ink-dim); margin-top: 4px; }
+      /* 作業名ロールは候補名が長いので、共通ロールより文字を少し小さくして
+         1行に収める (折り返すとアイテム高が変わりスナップ位置がずれるため) */
+      #freeWheelScroll .time-wheel-item { font-size: 19px; }
+      #freeWheelScroll .time-wheel-item.selected { font-size: 23px; white-space: nowrap; }
+
+      /* ===== 自由記録: 候補リストの編集パネル ===== */
+      .free-edit { margin-top: 10px; }
+      .free-edit-row { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+      .free-edit-name { flex: 1; min-width: 0; font-size: 18px; font-weight: 800; line-height: 1.35; word-break: break-all; }
+      .free-edit-btn {
+        flex: none; min-height: 48px; min-width: 48px; padding: 8px 12px;
+        background: var(--chip); border: 2px solid var(--card-edge); border-radius: 10px;
+        font-size: 16px; font-weight: 800; color: var(--ink);
+      }
+      .free-edit-btn.danger { color: #ff9d96; border-color: var(--red-edge); }
+      .free-edit-add { display: flex; gap: 8px; margin-top: 14px; }
+      .free-edit-add input {
+        flex: 1; min-width: 0; min-height: 52px; background: var(--field);
+        border: 1px solid var(--card-edge); border-radius: 10px;
+        font-size: 17px; font-weight: 700; padding: 8px 12px;
+        -webkit-appearance: none; appearance: none;
+      }
+      .free-edit-add .free-edit-btn { min-height: 52px; }
 
       /* ===== 今日の日報カード ===== */
       .report-check-badge {
@@ -750,6 +790,16 @@
         var reportEndValue = null;    // 今日の日報: 選択した締め時刻 ('now' または 'HH:MM')
         var reportEndLabel = '';      // 今日の日報: 選択した締め時刻の表示名
         var freeProc = null;         // 自由記録: 選択中の工程チップ (未選択は null)
+        var freeNameChoice = null;   // 自由記録: 作業名ロールで選択中の候補名 (未選択は null)
+        var freeNameText = '';       // 自由記録: 自由記入欄に書いた作業名 (書いてあればこちらが優先)
+        var freeStartedName = null;  // 自由記録: 「その他」で開始済みの作業名 (完了・取消まで保持し、同じ名前を送る)
+        // 作業名の候補リスト: 端末に保存した編集結果があればそれを使い、無ければ初期候補。
+        // 保存キーは作業者ページごと (URLの w) に分ける。
+        var FREE_NAME_DEFAULTS = ['清掃・ゴム整理', 'チェックシート記入', '交通安全講話', '塗料の確認', '片付け', '台車移動・ワーク移動'];
+        var FREE_NAMES_KEY = 'workselect.freeNames.' + (WORKER || '');
+        var freeNames = loadFreeNames(); // 自由記録: 作業名の候補リスト (優先度順)
+        var freeNamesEditing = false;    // 自由記録: 候補の編集パネルを表示中か
+        var freeNameNew = '';            // 自由記録: 候補の追加欄に入力中の文字
         var freeManual = { model: '', gata: '', kubun: '―', kiban: '' }; // 自由記録: 手入力
         var queueManual = { model: '', gata: '', kubun: '―', kiban: '' }; // 事前登録: 手入力
         var freeProcErrorTimer = null;
@@ -813,7 +863,7 @@
           setTimeout(function () { btn.classList.remove('is-pressed'); }, 220);
           // 役割で振動の強さを変える。チップ類はONにする時とOFFに戻す時で変える:
           // ON = しっかり1回 (select)、OFF = 軽いタップ (tap) で指先でも区別できる。
-          if (btn.hasAttribute('data-cand') || btn.hasAttribute('data-fproc') || btn.hasAttribute('data-p-cand') || btn.hasAttribute('data-rep-end')) {
+          if (btn.hasAttribute('data-cand') || btn.hasAttribute('data-fproc') || btn.hasAttribute('data-fname') || btn.hasAttribute('data-p-cand') || btn.hasAttribute('data-rep-end')) {
             vibrate(btn.classList.contains('selected') ? 'tap' : 'select');
           } else if (btn.getAttribute('data-act') === 'start' || btn.getAttribute('data-r-act') === 'start' || btn.getAttribute('data-f-act') === 'start' || btn.getAttribute('data-p-act') === 'preset') {
             vibrate('start');
@@ -1979,6 +2029,36 @@
         // シートの読み取り結果には依存しない。
         var FREE_PROCS = ['仕上げ', 'サブ組立', '修正', '載せ替え', 'その他'];
         var FREE_STAGE = { code: 'free', color: '#5b7a99', rgb: '91,122,153' };
+        // 作業名の候補リストの読み書き: 編集結果は端末の localStorage に保存し、
+        // 次回からも同じ並び (優先度順) でロールに出す。保存が無い・読めない場合は
+        // 初期候補を使う。空のリストを保存した場合はそれも尊重する (全削除も可能)。
+        function loadFreeNames() {
+          try {
+            var raw = window.localStorage.getItem(FREE_NAMES_KEY);
+            if (raw) {
+              var arr = JSON.parse(raw);
+              if (Object.prototype.toString.call(arr) === '[object Array]') {
+                var clean = [];
+                arr.forEach(function (s) {
+                  if (typeof s === 'string' && s.trim() && clean.indexOf(s.trim()) < 0) clean.push(s.trim());
+                });
+                return clean;
+              }
+            }
+          } catch (e) { /* 保存が使えない環境では初期候補で動く */ }
+          return FREE_NAME_DEFAULTS.slice();
+        }
+        function saveFreeNames() {
+          try { window.localStorage.setItem(FREE_NAMES_KEY, JSON.stringify(freeNames)); } catch (e) { /* 保存できない環境では今回の表示だけに反映 */ }
+        }
+
+        // 「その他」で実際に proc として送る名前: 自由記入欄に書いてあればその文字、
+        // 無ければロールの選択名、どちらも無ければ従来どおり「その他」。
+        function freeNameLabel() {
+          var t = (freeNameText || '').trim();
+          if (t) return t;
+          return freeNameChoice || 'その他';
+        }
 
         function renderFreeCard() {
           var busy = isBusyKey('free');
@@ -1989,12 +2069,61 @@
           h += '<div class="card-head"><span class="stage-dot" aria-hidden="true"></span><span class="stage-name">自由記録</span></div>';
           h += '<div class="free-note">ライン外の作業用・記録だけ残ります</div>';
 
+          // 記録中 (「その他」で開始済み) は工程チップも含めて名前を変えられないようにする
+          var freeLocked = !!freeStartedName;
+          var chipDis = dis || (freeLocked ? ' disabled' : '');
           h += '<div class="manual-label">工程</div>';
           h += '<div class="free-procs" id="freeProcs" role="group" aria-label="工程">';
           FREE_PROCS.forEach(function (p) {
-            h += '<button type="button" class="proc-chip' + (freeProc === p ? ' selected' : '') + '" data-fproc="' + esc(p) + '" aria-pressed="' + (freeProc === p ? 'true' : 'false') + '">' + esc(p) + '</button>';
+            h += '<button type="button" class="proc-chip' + (freeProc === p ? ' selected' : '') + '" data-fproc="' + esc(p) + '" aria-pressed="' + (freeProc === p ? 'true' : 'false') + '"' + chipDis + '>' + esc(p) + '</button>';
           });
           h += '</div>';
+
+          // 「その他」のときだけ作業名エリアを出す: 名前は日報カードの締め時刻と
+          // 同じロール (ホイール) で選ぶか、自由記入欄に書くか、どちらでも決められる
+          // (書いた文字が優先。ロールを動かして候補を変えると候補に切り替わる)。
+          // 候補リストは「候補を編集」から追加・削除・並べ替えでき、端末に保存される。
+          // 開始後は freeStartedName に名前を保持し、完了・取消まで固定表示にする。
+          if (freeProc === 'その他') {
+            h += '<div class="manual-label">作業名</div>';
+            if (freeLocked) {
+              h += '<div class="free-locked">記録中：' + esc(freeStartedName) + '<span class="free-locked-sub">完了・取消まで作業名は変更できません</span></div>';
+            } else if (freeNamesEditing) {
+              h += '<div class="free-edit">';
+              freeNames.forEach(function (n, i) {
+                h += '<div class="free-edit-row"><span class="free-edit-name">' + esc(n) + '</span>' +
+                  '<button type="button" class="free-edit-btn" data-fname-up="' + i + '" aria-label="上へ"' + (i === 0 ? ' disabled' : '') + '>↑</button>' +
+                  '<button type="button" class="free-edit-btn" data-fname-down="' + i + '" aria-label="下へ"' + (i === freeNames.length - 1 ? ' disabled' : '') + '>↓</button>' +
+                  '<button type="button" class="free-edit-btn danger" data-fname-del="' + i + '">削除</button></div>';
+              });
+              if (!freeNames.length) h += '<div class="cand-none">候補がありません。下から追加できます。</div>';
+              h += '<div class="free-edit-add"><input data-fname-new type="text" autocomplete="off" placeholder="新しい候補名" aria-label="新しい候補名" value="' + esc(freeNameNew) + '"><button type="button" class="free-edit-btn" data-fname-add>追加</button></div>';
+              h += '<button type="button" class="btn-clear" data-fname-edit-close>編集を終わる</button>';
+              h += '</div>';
+            } else {
+              if (freeNames.length) {
+                h += '<div class="report-wheel-wrap">';
+                h += '<div class="report-wheel-hint">上下にスクロールして選ぶ</div>';
+                h += '<div class="time-wheel">';
+                h += '<div class="time-wheel-fade top" aria-hidden="true"></div><div class="time-wheel-fade bottom" aria-hidden="true"></div>';
+                h += '<div class="time-wheel-center" aria-hidden="true"></div>';
+                h += '<div class="time-wheel-scroll" id="freeWheelScroll" role="listbox" aria-label="作業名">';
+                freeNames.forEach(function (n, i) {
+                  var on = freeNameChoice === n;
+                  h += '<button type="button" class="time-wheel-item' + (on ? ' selected' : '') + '" role="option" aria-selected="' + (on ? 'true' : 'false') + '" data-fname="' + esc(n) + '" data-wheel-idx="' + i + '"><span>' + esc(n) + '</span></button>';
+                });
+                h += '</div></div>';
+                h += '<div class="time-wheel-current" id="freeWheelCurrent">選択中：<strong>' + esc(freeNameLabel()) + '</strong></div>';
+                h += '</div>';
+              } else {
+                h += '<div class="cand-none">候補がありません。「候補を編集」から追加できます。</div>';
+              }
+              h += '<div class="free-custom">';
+              h += '<input id="f-name-text" data-fname-text type="text" autocomplete="off" placeholder="作業名を自由に書く" aria-label="作業名を自由入力" value="' + esc(freeNameText) + '">';
+              h += '</div>';
+              h += '<button type="button" class="btn-undo" data-fname-edit-open>候補を編集</button>';
+            }
+          }
 
           h += '<div class="manual-label">手入力</div>';
           h += '<div class="manual-grid">' +
@@ -2047,10 +2176,14 @@
         }
 
         // 自由記録の中継呼び出し: 既存カードと同じ JSONP 方式・パラメータ形式。
-        // st=free / proc=選択中の工程 / act=start|done|undo、
+        // st=free / proc=送信する工程名 / act=start|done|undo、
         // model は機種＋型式の結合、key・w・relay は URL パラメータから。
+        // proc の決め方: 記録中 (「その他」で開始済み) は保持した名前をそのまま使う。
+        // 「その他」は作業名ロールの選択名 (freeNameLabel)、それ以外は選択中のチップ名。
         function callFreeRelay(act) {
           if (!canWrite || isBusyKey('free')) return;
+          var sendProc = freeStartedName ? freeStartedName
+            : (freeProc === 'その他' ? freeNameLabel() : (freeProc || ''));
           sending['free'] = true;
           pendingAct['free'] = act;
           render();
@@ -2058,7 +2191,7 @@
           qs.set('key', KEY);
           qs.set('w', WORKER);
           qs.set('st', 'free');
-          qs.set('proc', freeProc || '');
+          qs.set('proc', sendProc);
           qs.set('act', act);
           qs.set('model', freeManual.model ? freeManual.model + (freeManual.gata || '') : '');
           qs.set('kubun', freeManual.kubun || '―');
@@ -2068,6 +2201,10 @@
               sending['free'] = false;
               delete pendingAct['free'];
               if (resp && resp.ok) {
+                // 「その他」の開始が成功したら名前を保持し、完了・取消でも同じ名前を送る。
+                // 完了・取消が成功したら保持を解除し、名前を変えられるように戻す。
+                if (act === 'start' && freeProc === 'その他') freeStartedName = sendProc;
+                else if (act === 'done' || act === 'undo') freeStartedName = null;
                 if (act === 'done') vibrate('done'); else vibrate('success');
                 flashSuccess('free');
                 showToast('✓ 記録しました ' + (resp.time || nowHHMM()), false);
@@ -2094,15 +2231,144 @@
           Array.prototype.forEach.call(chips, function (chip) {
             chip.addEventListener('click', function () {
               // トグル: 選択中のチップをもう一度押すとOFF (未選択) に戻る。
+              // 「その他」の作業名エリアは表示/非表示が切り替わるため再描画する。
               var proc = chip.getAttribute('data-fproc');
               freeProc = (freeProc === proc) ? null : proc;
+              // 「その他」を選んだら作業名ロールを出す。まだ名前が未選択なら
+              // 先頭の候補を初期値にする (日報の締め時刻ロールが「現在時刻」を
+              // 初期値にするのと同じ)。
+              if (freeProc === 'その他' && !freeNameChoice && !freeStartedName) {
+                freeNameChoice = freeNames.length ? freeNames[0] : null;
+              }
               var wrap = document.getElementById('freeProcs');
               if (wrap) wrap.classList.remove('error');
-              Array.prototype.forEach.call(chips, function (c) {
-                var on = freeProc !== null && c === chip;
-                c.classList.toggle('selected', on);
-                c.setAttribute('aria-pressed', on ? 'true' : 'false');
+              render();
+            });
+          });
+          // 作業名のロール: 中央の枠に来た候補が選択になる (日報の締め時刻ロールと同じ方式)。
+          // 再描画するとスクロール位置が飛ぶため、選択の反映は DOM を直接書き換える。
+          var FWHEEL_ITEM_H = 52;
+          var fWheelScroll = freeEl.querySelector('#freeWheelScroll');
+          var fWheelItems = fWheelScroll ? Array.prototype.slice.call(fWheelScroll.querySelectorAll('[data-fname]')) : [];
+          function updateFreeWheelCurrent() {
+            var cur = document.getElementById('freeWheelCurrent');
+            if (!cur) return;
+            cur.textContent = '';
+            cur.appendChild(document.createTextNode('選択中：'));
+            var st = document.createElement('strong');
+            st.textContent = freeNameLabel();
+            cur.appendChild(st);
+          }
+          function applyFreeWheelSelection(idx) {
+            if (!fWheelItems.length) return;
+            if (idx < 0) idx = 0;
+            if (idx > fWheelItems.length - 1) idx = fWheelItems.length - 1;
+            var newName = fWheelItems[idx].getAttribute('data-fname');
+            var changed = freeNameChoice !== newName;
+            freeNameChoice = newName;
+            fWheelItems.forEach(function (it, i) {
+              var on = i === idx;
+              it.classList.toggle('selected', on);
+              it.setAttribute('aria-selected', on ? 'true' : 'false');
+            });
+            // ロールを動かして候補を変えたら、自由記入より候補を優先する
+            // (初期位置合わせのスクロールでは changed にならないので消えない)。
+            if (changed && freeNameText) {
+              freeNameText = '';
+              var nt = document.getElementById('f-name-text');
+              if (nt) nt.value = '';
+            }
+            updateFreeWheelCurrent();
+          }
+          if (fWheelScroll && fWheelItems.length) {
+            // 初期位置: 選択中の候補を中央に合わせる (scrollTop = idx × アイテム高)
+            var fInitIdx = 0;
+            fWheelItems.forEach(function (it, i) {
+              if (it.getAttribute('data-fname') === freeNameChoice) fInitIdx = i;
+            });
+            fWheelScroll.scrollTop = fInitIdx * FWHEEL_ITEM_H;
+            var fWheelRaf = 0;
+            fWheelScroll.addEventListener('scroll', function () {
+              if (fWheelRaf) return;
+              fWheelRaf = requestAnimationFrame(function () {
+                fWheelRaf = 0;
+                applyFreeWheelSelection(Math.round(fWheelScroll.scrollTop / FWHEEL_ITEM_H));
               });
+            }, { passive: true });
+            fWheelItems.forEach(function (item, i) {
+              item.addEventListener('click', function () {
+                // タップした候補を中央へ滑らかに持っていく (snapで最終位置が決まる)
+                try {
+                  fWheelScroll.scrollTo({ top: i * FWHEEL_ITEM_H, behavior: 'smooth' });
+                } catch (e) {
+                  fWheelScroll.scrollTop = i * FWHEEL_ITEM_H;
+                }
+                applyFreeWheelSelection(i);
+              });
+            });
+          }
+          var nameText = freeEl.querySelector('[data-fname-text]');
+          if (nameText) {
+            nameText.addEventListener('input', function () {
+              freeNameText = nameText.value;
+              updateFreeWheelCurrent();
+            });
+          }
+          // 候補リストの編集: 開閉・追加・削除・並べ替え。変更のたびに端末へ保存し、
+          // 再描画してロールへ即反映する。
+          var editOpen = freeEl.querySelector('[data-fname-edit-open]');
+          if (editOpen) {
+            editOpen.addEventListener('click', function () { freeNamesEditing = true; render(); });
+          }
+          var editClose = freeEl.querySelector('[data-fname-edit-close]');
+          if (editClose) {
+            editClose.addEventListener('click', function () { freeNamesEditing = false; render(); });
+          }
+          var newInput = freeEl.querySelector('[data-fname-new]');
+          if (newInput) {
+            newInput.addEventListener('input', function () { freeNameNew = newInput.value; });
+            newInput.addEventListener('keydown', function (ev) {
+              if (ev.key === 'Enter') { ev.preventDefault(); addFreeName(); }
+            });
+          }
+          function addFreeName() {
+            var name = (freeNameNew || '').trim();
+            if (!name) return;
+            if (freeNames.indexOf(name) >= 0) return; // 同じ名前は追加しない
+            freeNames.push(name);
+            freeNameNew = '';
+            if (!freeNameChoice) freeNameChoice = name;
+            saveFreeNames();
+            render();
+          }
+          var addBtn = freeEl.querySelector('[data-fname-add]');
+          if (addBtn) addBtn.addEventListener('click', addFreeName);
+          Array.prototype.forEach.call(freeEl.querySelectorAll('[data-fname-del]'), function (btn) {
+            btn.addEventListener('click', function () {
+              var i = parseInt(btn.getAttribute('data-fname-del'), 10);
+              if (isNaN(i) || i < 0 || i >= freeNames.length) return;
+              var removed = freeNames.splice(i, 1)[0];
+              if (freeNameChoice === removed) freeNameChoice = freeNames.length ? freeNames[0] : null;
+              saveFreeNames();
+              render();
+            });
+          });
+          Array.prototype.forEach.call(freeEl.querySelectorAll('[data-fname-up]'), function (btn) {
+            btn.addEventListener('click', function () {
+              var i = parseInt(btn.getAttribute('data-fname-up'), 10);
+              if (isNaN(i) || i <= 0 || i >= freeNames.length) return;
+              var tmp = freeNames[i - 1]; freeNames[i - 1] = freeNames[i]; freeNames[i] = tmp;
+              saveFreeNames();
+              render();
+            });
+          });
+          Array.prototype.forEach.call(freeEl.querySelectorAll('[data-fname-down]'), function (btn) {
+            btn.addEventListener('click', function () {
+              var i = parseInt(btn.getAttribute('data-fname-down'), 10);
+              if (isNaN(i) || i < 0 || i >= freeNames.length - 1) return;
+              var tmp = freeNames[i + 1]; freeNames[i + 1] = freeNames[i]; freeNames[i] = tmp;
+              saveFreeNames();
+              render();
             });
           });
           var fields = freeEl.querySelectorAll('[data-fmanual]');
