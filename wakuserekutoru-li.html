@@ -351,6 +351,14 @@
         animation: chipOn .22s cubic-bezier(.2,1.6,.4,1);
       }
       .selected-note::before { content: "選択中： "; font-size: 15px; color: var(--ink-dim); font-weight: 800; }
+
+      /* ===== 事前登録（搭載順）カード ===== */
+      .queue-row { display: flex; gap: 8px; margin-top: 10px; align-items: stretch; }
+      .queue-row .cand-chip { margin-top: 0; flex: 1 1 auto; width: auto; min-width: 0; }
+      .queue-del {
+        flex: none; margin: 0; min-height: 68px; padding: 8px 16px;
+        font-size: 16px; white-space: nowrap;
+      }
       .manual-grid { display: grid; grid-template-columns: 1fr 1fr .75fr 1.25fr; gap: 8px; margin-top: 8px; }
       .manual-grid label { display: block; font-size: 13px; color: var(--ink-faint); font-weight: 700; margin-bottom: 4px; }
       .manual-grid select, .manual-grid input {
@@ -591,6 +599,8 @@
 
       <div id="refillArea"></div>
 
+      <div id="queueArea"></div>
+
       <div id="freeArea"></div>
 
       <div id="presetArea"></div>
@@ -736,6 +746,7 @@
         var reportEndLabel = '';      // 今日の日報: 選択した締め時刻の表示名
         var freeProc = null;         // 自由記録: 選択中の工程チップ (未選択は null)
         var freeManual = { model: '', gata: '', kubun: '―', kiban: '' }; // 自由記録: 手入力
+        var queueManual = { model: '', gata: '', kubun: '―', kiban: '' }; // 事前登録: 手入力
         var freeProcErrorTimer = null;
         var lastOp = {};             // code -> timestamp(ms) of last successful op
         var sending = {};            // code -> bool
@@ -747,6 +758,7 @@
 
         var cardsEl = document.getElementById('cards');
         var refillEl = document.getElementById('refillArea');
+        var queueEl = document.getElementById('queueArea');
         var freeEl = document.getElementById('freeArea');
         var presetEl = document.getElementById('presetArea');
         var reportEl = document.getElementById('reportArea');
@@ -1632,6 +1644,11 @@
             refillEl.innerHTML = renderRefillCard();
             bindRefillEvents();
           }
+          // 事前登録カード: 一覧はシート読み込みに依存するが、フォームは先に描く。
+          if (queueEl) {
+            queueEl.innerHTML = renderQueueCard();
+            bindQueueEvents();
+          }
           // 自由記録カードはシートの読み取り結果に依存しないので、読み込み前でも描く。
           if (freeEl) {
             freeEl.innerHTML = renderFreeCard();
@@ -2060,6 +2077,178 @@
             btn.addEventListener('click', function () {
               if (!freeProc) { flagFreeProcError(); return; }
               callFreeRelay(btn.getAttribute('data-f-act'));
+            });
+          });
+        }
+
+        /* ---------- 事前登録（搭載順）カード (自由記録の前・全作業者) ---------- */
+        // 朝のうちに今日のワークを搭載順で登録しておくためのカード。
+        // 登録・削除は中継へ st=queue / act=add|del を既存と同じ JSONP 方式で送る。
+        // 一覧は表示用シートの搭載順キュー (queueCandidates) から読み、
+        // 45秒ごとのシート再読み込みに合わせて更新される。
+        // 一覧の行をタップすると、マスキングカードの候補チップと同じ選択として
+        // selections['mask'] に入り、そのまま開始に使える。
+        var QUEUE_STAGE = { code: 'queue', color: '#e8a13a', rgb: '232,161,58' };
+        var QUEUE_MAX = 7; // シート側の上限
+
+        function queueDelKey(item) {
+          return 'qdel:' + (item.model || '') + '|' + (item.kubun || '―') + '|' + (item.kiban || '');
+        }
+
+        function renderQueueCard() {
+          var list = queueCandidates();
+          var full = list.length >= QUEUE_MAX;
+          var man = queueManual;
+          var dis = !canWrite ? ' disabled' : '';
+          var qJust = (justDoneCode === 'queue' && (Date.now() - justDoneAt < 4000)) ? ' just-done' : '';
+          var h = '<section class="card' + qJust + '" style="--stage:' + QUEUE_STAGE.color + ';--stage-rgb:' + QUEUE_STAGE.rgb + '">';
+          h += '<div class="card-head"><span class="stage-dot" aria-hidden="true"></span><span class="stage-name">事前登録（搭載順）</span>';
+          h += '<span class="status-pill ' + (full ? 'preset' : 'empty') + '">' + list.length + ' / ' + QUEUE_MAX + '件</span></div>';
+
+          h += '<div class="cand-label">登録済み（タップで選択）</div>';
+          if (!sheetRows) {
+            h += '<div class="cand-none">読み込み中…</div>';
+          } else if (list.length) {
+            var sel = selections['mask'];
+            list.forEach(function (item, i) {
+              var isSel = !!(sel && sel.source === 'cand' && sel.model === (item.model || '') &&
+                sel.kubun === (item.kubun || '―') && sel.kiban === (item.kiban || ''));
+              var delUi = actUi(queueDelKey(item), 'del', '削除');
+              h += '<div class="queue-row">' +
+                '<button type="button" class="cand-chip' + (isSel ? ' selected' : '') + '" data-q-sel="' + i + '" aria-pressed="' + (isSel ? 'true' : 'false') + '">' + (i + 1) + '. ' + esc(workLabel(item)) + '</button>' +
+                '<button type="button" class="btn-undo queue-del' + delUi.cls + '" data-q-del="' + i + '"' + (delUi.dis || dis) + '>' + delUi.html + '</button>' +
+                '</div>';
+            });
+          } else {
+            h += '<div class="cand-none">登録はまだありません</div>';
+          }
+
+          if (full) h += '<div class="auto-note">登録は7件までです</div>';
+
+          h += '<div class="manual-label">追加する</div>';
+          h += '<div class="manual-grid">' +
+            '<div><label for="q-model">機種</label>' +
+            '<select id="q-model" data-qmanual="model">' +
+            '<option value="">選択</option>' +
+            ['HD', 'HM', 'WA', 'WD', 'GD'].map(function (m) {
+              return '<option value="' + m + '"' + (man.model === m ? ' selected' : '') + '>' + m + '</option>';
+            }).join('') +
+            '</select></div>' +
+            '<div><label for="q-gata">型式</label>' +
+            '<input id="q-gata" data-qmanual="gata" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="数字" value="' + esc(man.gata || '') + '"></div>' +
+            '<div><label for="q-kubun">区分</label>' +
+            '<select id="q-kubun" data-qmanual="kubun">' +
+            ['F', 'R', '―'].map(function (k) {
+              return '<option value="' + k + '"' + (man.kubun === k ? ' selected' : '') + '>' + k + '</option>';
+            }).join('') +
+            '</select></div>' +
+            '<div><label for="q-kiban">機番</label>' +
+            '<input id="q-kiban" data-qmanual="kiban" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="数字" value="' + esc(man.kiban) + '"></div>' +
+            '</div>';
+
+          var addUi = actUi('queue', 'add', ICONS.hook + '登録する');
+          var canAdd = !!(man.model && man.kiban) && !full;
+          h += '<button type="button" class="btn btn-start' + addUi.cls + '" data-q-act="add"' + (addUi.dis || dis || (canAdd ? '' : ' disabled')) + '>' + addUi.html + '</button>';
+          h += '</section>';
+          return h;
+        }
+
+        // 事前登録の中継呼び出し: callRelay と同じ JSONP 方式・パラメータ形式。
+        // st=queue / act=add|del、model は機種＋型式の結合。key は送信ボタンの単位
+        // (登録は 'queue'、削除は行ごとのキー) で、送信中・成功表示も既存の流儀に合わせる。
+        function callQueueRelay(act, work, key) {
+          if (!canWrite || isBusyKey(key)) return;
+          sending[key] = true;
+          pendingAct[key] = act;
+          render();
+          var qs = new URLSearchParams();
+          qs.set('key', KEY);
+          qs.set('w', WORKER);
+          qs.set('st', 'queue');
+          qs.set('act', act);
+          qs.set('model', work.model || '');
+          qs.set('kubun', work.kubun || '');
+          qs.set('kiban', work.kiban || '');
+          jsonp(RELAY + (RELAY.indexOf('?') >= 0 ? '&' : '?') + qs.toString(), 20000,
+            function (resp) {
+              sending[key] = false;
+              delete pendingAct[key];
+              if (resp && resp.ok) {
+                if (act === 'add') queueManual = { model: '', gata: '', kubun: '―', kiban: '' };
+                vibrate('success');
+                flashSuccess('queue');
+                showToast((act === 'add' ? '✓ 登録しました ' : '✓ 削除しました ') + (resp.time || nowHHMM()), false);
+                beginSuccess(key, act);
+                render();
+              } else {
+                vibrate('error');
+                showToast('記録できませんでした。もう一度押してください。', true);
+                render();
+              }
+            },
+            function () {
+              sending[key] = false;
+              delete pendingAct[key];
+              vibrate('error');
+              showToast('中継へ届きませんでした。通信状態を確認してもう一度押してください。', true);
+              render();
+            });
+        }
+
+        function bindQueueEvents() {
+          if (!queueEl) return;
+          // 一覧の行タップ: マスキングカードの候補チップと同じ選択 (トグル) にする
+          var selBtns = queueEl.querySelectorAll('[data-q-sel]');
+          Array.prototype.forEach.call(selBtns, function (btn) {
+            btn.addEventListener('click', function () {
+              var item = queueCandidates()[parseInt(btn.getAttribute('data-q-sel'), 10) || 0];
+              if (!item) return;
+              var cur = selections['mask'];
+              if (cur && cur.source === 'cand' && cur.model === (item.model || '') &&
+                cur.kubun === (item.kubun || '―') && cur.kiban === (item.kiban || '')) {
+                delete selections['mask'];
+              } else {
+                selections['mask'] = { model: item.model || '', kubun: item.kubun || '―', kiban: item.kiban || '', source: 'cand' };
+              }
+              render();
+            });
+          });
+          // 削除ボタン: その行のワークを st=queue / act=del で送る
+          var delBtns = queueEl.querySelectorAll('[data-q-del]');
+          Array.prototype.forEach.call(delBtns, function (btn) {
+            btn.addEventListener('click', function () {
+              var item = queueCandidates()[parseInt(btn.getAttribute('data-q-del'), 10) || 0];
+              if (!item) return;
+              callQueueRelay('del', { model: item.model || '', kubun: item.kubun || '―', kiban: item.kiban || '' }, queueDelKey(item));
+            });
+          });
+          // 登録ボタン: 手入力 (機種＋型式 / 区分 / 機番) を st=queue / act=add で送る
+          var addBtns = queueEl.querySelectorAll('[data-q-act]');
+          Array.prototype.forEach.call(addBtns, function (btn) {
+            btn.addEventListener('click', function () {
+              if (!queueManual.model || !queueManual.kiban) return;
+              callQueueRelay('add', {
+                model: queueManual.model + (queueManual.gata || ''),
+                kubun: queueManual.kubun || '―',
+                kiban: queueManual.kiban
+              }, 'queue');
+            });
+          });
+          // 手入力フィールド: 既存フォームと同じく、確定タイミングでのみ再描画してフォーカスを保つ
+          var fields = queueEl.querySelectorAll('[data-qmanual]');
+          Array.prototype.forEach.call(fields, function (f) {
+            var evt = f.tagName === 'SELECT' ? 'change' : 'input';
+            f.addEventListener(evt, function () {
+              var field = f.getAttribute('data-qmanual');
+              queueManual[field] = f.value.trim();
+              if (field === 'kiban' || field === 'gata') queueManual[field] = f.value.replace(/[^0-9]/g, '');
+              if (f.tagName === 'SELECT' || (field === 'kiban' && queueManual[field].length >= 4) || (field === 'gata' && queueManual[field].length >= 3)) {
+                render();
+                if (field === 'kiban' || field === 'gata') {
+                  var el = document.getElementById(field === 'kiban' ? 'q-kiban' : 'q-gata');
+                  if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); }
+                }
+              }
             });
           });
         }
