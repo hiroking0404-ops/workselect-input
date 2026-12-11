@@ -474,6 +474,31 @@
         background: var(--red-bg); border: 1px solid var(--red-edge); color: #ffd9d5;
         font-size: 16px; font-weight: 700; line-height: 1.5;
       }
+      /* ===== 今日の日報: 押し忘れた記録の追加 ===== */
+      .add-form { margin-top: 16px; border-top: 1px solid var(--card-edge); padding-top: 14px; }
+      .add-title { font-size: 18px; font-weight: 900; }
+      .add-select {
+        width: 100%; min-height: 58px; background: var(--field);
+        border: 1px solid var(--card-edge); border-radius: 10px;
+        font-size: 19px; font-weight: 700; padding: 8px 10px; margin-top: 8px;
+      }
+      .add-proc input {
+        width: 100%; min-height: 58px; background: var(--field);
+        border: 1px solid var(--card-edge); border-radius: 10px;
+        font-size: 19px; font-weight: 700; padding: 8px 12px;
+        -webkit-appearance: none; appearance: none;
+      }
+      .add-times { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+      .add-field label { display: block; font-size: 13px; color: var(--ink-faint); font-weight: 700; margin-bottom: 4px; }
+      .add-field input {
+        width: 100%; min-height: 58px; background: var(--field);
+        border: 1px solid var(--card-edge); border-radius: 10px;
+        font-size: 20px; font-weight: 700; padding: 8px 10px;
+        font-variant-numeric: tabular-nums;
+      }
+      .add-status { margin-top: 12px; border-radius: 10px; padding: 12px 14px; font-size: 16px; font-weight: 800; line-height: 1.5; }
+      .add-status.ok { background: #123626; border: 1px solid var(--green-dark); color: #b9f4d2; }
+      .add-status.err { background: var(--red-bg); border: 1px solid var(--red-edge); color: #ffd9d5; }
       /* 中継が生成したPDFへのリンク: ポップアップがブロックされても開けるよう常時表示する */
       .report-pdf-link {
         display: flex; align-items: center; justify-content: center;
@@ -548,6 +573,42 @@
       @media (prefers-reduced-motion: reduce) {
         .time-wheel-scroll { scroll-behavior: auto; }
       }
+
+      /* ===== 持ってきてほしいカード (大型溶接班への持込依頼) ===== */
+      .bring-ready { font-size: 17px; font-weight: 700; color: var(--ink-dim); margin-top: 12px; }
+      .bring-row { border-top: 1px solid var(--card-edge); margin-top: 14px; padding-top: 12px; }
+      .bring-row-main { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+      .bring-work { font-size: 24px; font-weight: 900; line-height: 1.3; word-break: break-all; }
+      .bring-time { margin-left: auto; font-size: 20px; font-weight: 900; color: #ffe1ae; font-variant-numeric: tabular-nums; white-space: nowrap; }
+      .bring-changed {
+        display: inline-block; margin-top: 8px; font-size: 15px; font-weight: 900;
+        color: #1d1503; background: var(--amber); border-radius: 8px; padding: 4px 10px;
+      }
+      .yard-signal {
+        margin-top: 10px; border-radius: 12px; padding: 14px;
+        font-size: 19px; font-weight: 900; line-height: 1.4;
+        display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+      }
+      .yard-signal.blue { background: #16294d; border: 2px solid var(--blue); color: #a9c6ff; }
+      .yard-signal.yellow { background: #3a2d16; border: 2px solid var(--amber); color: #ffe1ae; }
+      .yard-signal.red { background: var(--red-bg); border: 2px solid var(--st-stop); color: #ffb3ad; }
+      .yard-signal .yard-count { margin-left: auto; font-size: 16px; white-space: nowrap; }
+      .yard-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; margin-top: 10px; font-size: 19px; font-weight: 800; }
+      .yard-row .yard-arr { margin-left: auto; font-size: 15px; color: var(--ink-dim); font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
+      .yard-zone { font-size: 16px; font-weight: 800; color: var(--ink-dim); white-space: nowrap; }
+      .yard-del {
+        flex: none; margin-left: auto; min-height: 48px; padding: 8px 14px;
+        background: transparent; border: 1px solid var(--ink-faint); border-radius: 10px;
+        color: var(--ink-dim); font-size: 16px; font-weight: 700; white-space: nowrap;
+      }
+      .yard-del:active { transform: scale(.97); filter: brightness(1.2); }
+      .zone-pick {
+        margin-top: 10px; background: var(--bg-soft);
+        border: 1px solid var(--card-edge); border-radius: 12px; padding: 12px;
+      }
+      .zone-pick-label { font-size: 16px; font-weight: 800; color: var(--ink-dim); line-height: 1.5; }
+      .zone-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+      .zone-chips .proc-chip { margin-top: 0; min-height: 56px; }
 
       /* ===== 印刷専用エリア (工程別 作業時間記入表 / A4横) ===== */
       .print-area { display: none; }
@@ -642,6 +703,8 @@
 
       <div id="queueArea"></div>
 
+      <div id="bringArea"></div>
+
       <div id="freeArea"></div>
 
       <div id="presetArea"></div>
@@ -682,13 +745,15 @@
 
         // row = index in gviz rows array (sheet row N -> index N-1)
         // btns = buttons shown while working (done / int / res / fix)
+        // 2026-12-11: エアブロー・塗装マスキングにも int/res を追加 (休憩などで止めた
+        // 作業を「中断」として記録に残すため。ブース・マスキング・搭載と同じ構成)
         // candType / candRows = where the "next work" candidates come from
         var SHOT_ROW = 5; // シート6行目: ショット (入力カードなし。エアブローの候補判定に使う)
         var STAGES = [
           { code: 'mask',  name: 'マスキング',         frame: '',   row: 3,  stdDefault: null, color: '#ecc94b', rgb: '236,201,75',  icon: 'tape',   btns: ['done', 'int', 'res'],        candType: 'queue', candLabel: '次の候補' },
           { code: 'load',  name: '搭載',               frame: '',   row: 4,  stdDefault: null, color: '#7f9bb3', rgb: '127,155,179', icon: 'hook',   btns: ['done', 'int', 'res'],        candType: 'done', candRows: [3],     candLabel: '次の候補' },
-          { code: 'air',   name: 'エアブロー',         frame: '',   row: 6,  stdDefault: null, color: '#22b8e6', rgb: '34,184,230',  icon: 'airjet', btns: ['done'],                      candType: 'shot', candLabel: '次の候補' },
-          { code: 'pmask', name: '塗装マスキング',     frame: '',   row: 7,  stdDefault: null, color: '#f08ab0', rgb: '240,138,176', icon: 'tape',   btns: ['done'],                      candType: 'done', candRows: [6],     candLabel: '次の候補' },
+          { code: 'air',   name: 'エアブロー',         frame: '',   row: 6,  stdDefault: null, color: '#22b8e6', rgb: '34,184,230',  icon: 'airjet', btns: ['done', 'int', 'res'],        candType: 'shot', candLabel: '次の候補' },
+          { code: 'pmask', name: '塗装マスキング',     frame: '',   row: 7,  stdDefault: null, color: '#f08ab0', rgb: '240,138,176', icon: 'tape',   btns: ['done', 'int', 'res'],        candType: 'done', candRows: [6],     candLabel: '次の候補' },
           { code: 'booth', name: '塗装ブース',         frame: '',   row: 8,  pred: 7, stdDefault: null, color: '#b06ee8', rgb: '176,110,232', icon: 'spray', btns: ['done', 'int', 'res'],     candType: 'done', candRows: [7],     candLabel: '次の候補' },
           { code: 'oven',  name: '乾燥炉',             frame: '',   row: 9,  stdDefault: 45,   color: '#f08a1d', rgb: '240,138,29',  icon: 'flame',  btns: [],                            candType: 'done', candRows: [8],     candLabel: '次の候補' },
           { code: 'fin1',  name: '仕上げ',             frame: '枠1', row: 10, stdDefault: null, color: '#3ecf5f', rgb: '62,207,95',   icon: 'buff',   btns: ['done', 'int', 'res', 'fix'], candType: 'waitlist', candLabel: '次の候補' },
@@ -776,6 +841,8 @@
         var manual = {};             // code -> {model,gata,kubun,kiban}
         var manual2 = {};            // code -> {gata,kubun,kiban} 手入力の2台目 (HMセット用)
         var activeUnit2 = {};        // code -> {model,kubun,kiban} 作業中セットの2台目 (開始〜取消の全送信に model2 として同梱する)
+        var loadKind = 'load';       // 搭載カード: 作業の種類 ('load'=搭載 / 'move'=台車移動・ワーク移動)
+        var loadMove = null;         // 搭載カード: 台車移動・ワーク移動で記録中のワーク {model,kubun,kiban,start} (完了・取消まで保持)
         var presetSel = null;        // booth preset card: candidate selection
         var presetManual = { model: '', gata: '', kubun: '―', kiban: '' }; // booth preset card: manual input
         var presetManual2 = { gata: '', kubun: 'R', kiban: '' }; // booth preset card: 手入力の2台目 (HMセット用)
@@ -789,19 +856,34 @@
         var reportChipsPending = false; // 今日の日報: 集計取得後にロールを出す予約
         var reportEndValue = null;    // 今日の日報: 選択した締め時刻 ('now' または 'HH:MM')
         var reportEndLabel = '';      // 今日の日報: 選択した締め時刻の表示名
+        var addForm = { station: '', model: '', gata: '', kubun: '―', kiban: '', start: '', end: '', proc: '' }; // 今日の日報: 押し忘れた記録の追加フォームの入力値 (再描画でも残す)
+        var addStatus = null;         // 今日の日報: 直近の追加結果 {ok, text} (集計を取り直してもカードに残す)
+        var reportAddPending = null;  // 今日の日報: 集計未取得のまま「追加する」を押した時の送り待ち (集計取得後に締め済みでなければ送る)
         var freeProc = null;         // 自由記録: 選択中の工程チップ (未選択は null)
         var freeNameChoice = null;   // 自由記録: 作業名ロールで選択中の候補名 (未選択は null)
         var freeNameText = '';       // 自由記録: 自由記入欄に書いた作業名 (書いてあればこちらが優先)
         var freeStartedName = null;  // 自由記録: 「その他」で開始済みの作業名 (完了・取消まで保持し、同じ名前を送る)
         // 作業名の候補リスト: 端末に保存した編集結果があればそれを使い、無ければ初期候補。
         // 保存キーは作業者ページごと (URLの w) に分ける。
-        var FREE_NAME_DEFAULTS = ['清掃・ゴム整理', 'チェックシート記入', '交通安全講話', '塗料の確認', '片付け', '台車移動・ワーク移動'];
+        // 初期候補を差し替えるときは FREE_NAMES_VER を上げる: 版が古い端末は
+        // 新しい初期候補で一度だけ置き換わり、その後の候補編集は通常どおり保持される。
+        var FREE_NAME_DEFAULTS = ['朝礼・昼礼・夕礼', '清掃・ゴム整理・片付け', '日報・記録チェックシート記入', '台車移動・ワーク移動', '交通安全講話'];
         var FREE_NAMES_KEY = 'workselect.freeNames.' + (WORKER || '');
+        var FREE_NAMES_VER = 2;
+        var FREE_NAMES_VER_KEY = 'workselect.freeNamesVer.' + (WORKER || '');
         var freeNames = loadFreeNames(); // 自由記録: 作業名の候補リスト (優先度順)
         var freeNamesEditing = false;    // 自由記録: 候補の編集パネルを表示中か
         var freeNameNew = '';            // 自由記録: 候補の追加欄に入力中の文字
         var freeManual = { model: '', gata: '', kubun: '―', kiban: '' }; // 自由記録: 手入力
         var queueManual = { model: '', gata: '', kubun: '―', kiban: '' }; // 事前登録: 手入力
+        var bringReq = null;         // 持ってきてほしい: 今日の依頼 (null=読み込み中 / 'missing'=タブなし / 配列)
+        var bringYard = null;        // 持ってきてほしい: ストックヤードで待っているワーク (同上)
+        var bringForm = { chip: '', modelText: '', kubun: '―', kiban: '', time: '', memo: '' }; // 持ってきてほしい: 登録フォームの入力値
+        var bringEditKey = null;     // 持ってきてほしい: 時刻変更のロールを開いている行のキー
+        var bringEditTime = '';      // 持ってきてほしい: 時刻変更で選択中の時刻
+        var bringDonePickKey = null; // 持ってきてほしい: 「持ってきた」で区画を選んでいる行のキー
+        var bringDoneZone = {};      // 持ってきてほしい: 行キー -> 選んだ区画 ('①'〜'④' / '直載せ' / ''=未選択)
+        var bringYardZone = '';      // 持ってきてほしい: ヤードへ直接追加で選んだ区画 ('①'〜'④' / ''=未選択)
         var freeProcErrorTimer = null;
         var lastOp = {};             // code -> timestamp(ms) of last successful op
         var sending = {};            // code -> bool
@@ -814,6 +896,7 @@
         var cardsEl = document.getElementById('cards');
         var refillEl = document.getElementById('refillArea');
         var queueEl = document.getElementById('queueArea');
+        var bringEl = document.getElementById('bringArea');
         var freeEl = document.getElementById('freeArea');
         var presetEl = document.getElementById('presetArea');
         var reportEl = document.getElementById('reportArea');
@@ -863,11 +946,11 @@
           setTimeout(function () { btn.classList.remove('is-pressed'); }, 220);
           // 役割で振動の強さを変える。チップ類はONにする時とOFFに戻す時で変える:
           // ON = しっかり1回 (select)、OFF = 軽いタップ (tap) で指先でも区別できる。
-          if (btn.hasAttribute('data-cand') || btn.hasAttribute('data-fproc') || btn.hasAttribute('data-fname') || btn.hasAttribute('data-p-cand') || btn.hasAttribute('data-rep-end')) {
+          if (btn.hasAttribute('data-cand') || btn.hasAttribute('data-fproc') || btn.hasAttribute('data-fname') || btn.hasAttribute('data-p-cand') || btn.hasAttribute('data-rep-end') || btn.hasAttribute('data-lkind')) {
             vibrate(btn.classList.contains('selected') ? 'tap' : 'select');
-          } else if (btn.getAttribute('data-act') === 'start' || btn.getAttribute('data-r-act') === 'start' || btn.getAttribute('data-f-act') === 'start' || btn.getAttribute('data-p-act') === 'preset') {
+          } else if (btn.getAttribute('data-act') === 'start' || btn.getAttribute('data-r-act') === 'start' || btn.getAttribute('data-f-act') === 'start' || btn.getAttribute('data-m-act') === 'start' || btn.getAttribute('data-p-act') === 'preset') {
             vibrate('start');
-          } else if (btn.getAttribute('data-act') === 'done' || btn.getAttribute('data-r-act') === 'done' || btn.getAttribute('data-f-act') === 'done') {
+          } else if (btn.getAttribute('data-act') === 'done' || btn.getAttribute('data-r-act') === 'done' || btn.getAttribute('data-f-act') === 'done' || btn.getAttribute('data-m-act') === 'done') {
             vibrate('tap');
           } else {
             vibrate('tap');
@@ -1216,6 +1299,58 @@
             function () {
               sending[key] = false;
               delete pendingAct[key];
+              vibrate('error');
+              showToast('中継へ届きませんでした。通信状態を確認してもう一度押してください。', true);
+              render();
+            });
+        }
+
+        // 搭載カードの「台車移動・ワーク移動」: 搭載（のせ）にはせず、
+        // 自由記録 (st=free / proc=台車移動・ワーク移動) としてボタン記録に残す。
+        // 中継・集計では通常の自由記録と同じ扱いで、本表の「のせ」には入らず
+        // その他作業側に数えられる。開始したワークは loadMove に保持し、
+        // 完了・取消も同じワーク・同じ作業名で送る (自由記録カードと同じ方式)。
+        // 送信中・成功表示のキーは 'loadmove' (自由記録の 'free' とは分ける)。
+        function callLoadMoveRelay(act, work) {
+          if (!canWrite || isBusyKey('loadmove')) return;
+          if (!work) return;
+          sending['loadmove'] = true;
+          pendingAct['loadmove'] = act;
+          render();
+          var qs = new URLSearchParams();
+          qs.set('key', KEY);
+          qs.set('w', WORKER);
+          qs.set('st', 'free');
+          qs.set('proc', '台車移動・ワーク移動');
+          qs.set('act', act);
+          qs.set('model', work.model || '');
+          qs.set('kubun', work.kubun || '―');
+          qs.set('kiban', work.kiban || '');
+          jsonp(RELAY + (RELAY.indexOf('?') >= 0 ? '&' : '?') + qs.toString(), 20000,
+            function (resp) {
+              sending['loadmove'] = false;
+              delete pendingAct['loadmove'];
+              if (resp && resp.ok) {
+                if (act === 'start') {
+                  loadMove = { model: work.model || '', kubun: work.kubun || '―', kiban: work.kiban || '', start: resp.time || '' };
+                  delete selections['load'];
+                } else if (act === 'done' || act === 'undo') {
+                  loadMove = null;
+                }
+                if (act === 'done') vibrate('done'); else vibrate('success');
+                flashSuccess('load');
+                showToast('✓ 記録しました ' + (resp.time || nowHHMM()), false);
+                beginSuccess('loadmove', act);
+                render();
+              } else {
+                vibrate('error');
+                showToast('記録できませんでした。もう一度押してください。', true);
+                render();
+              }
+            },
+            function () {
+              sending['loadmove'] = false;
+              delete pendingAct['loadmove'];
               vibrate('error');
               showToast('中継へ届きませんでした。通信状態を確認してもう一度押してください。', true);
               render();
@@ -1711,6 +1846,12 @@
             queueEl.innerHTML = renderQueueCard();
             bindQueueEvents();
           }
+          // 持ってきてほしいカード: 「持込依頼」「ストックヤード」タブを別に読むため、
+          // 現在状況シートの読み込みには依存しない。
+          if (bringEl) {
+            bringEl.innerHTML = renderBringCard();
+            bindBringEvents();
+          }
           // 自由記録カードはシートの読み取り結果に依存しないので、読み込み前でも描く。
           if (freeEl) {
             freeEl.innerHTML = renderFreeCard();
@@ -1753,6 +1894,10 @@
           else if (state === 'working') pillText = (r.status || '作業中');
           else if (state === 'done') pillText = r.status || '完了';
           else if (state === 'interrupted') pillText = '中断（不具合）';
+          // 搭載カードで台車移動・ワーク移動を記録中は、ボードの行が空き/完了の
+          // 間だけ記録中の表示に差し替える (自由記録はボードに出ないため)。
+          var loadMoveActive = (stage.code === 'load' && !!loadMove && (state === 'empty' || state === 'done'));
+          if (loadMoveActive) { pillClass = 'working'; pillText = '記録中'; }
 
           var justDone = (justDoneCode === stage.code && (Date.now() - justDoneAt < 4000)) ? ' just-done' : '';
           var h = '<section class="card ' + (state === 'fixing' ? 'working' : state) + justDone + '" style="--stage:' + stage.color + ';--stage-rgb:' + stage.rgb + '">';
@@ -1760,7 +1905,9 @@
           if (stage.frame) h += '<span class="frame-badge">' + esc(stage.frame) + '</span>';
           h += '<span class="status-pill ' + pillClass + '">' + esc(pillText) + '</span></div>';
 
-          if (state === 'empty') {
+          if (loadMoveActive) {
+            h += renderLoadMoveBody();
+          } else if (state === 'empty') {
             h += renderEmptyBody(stage, busy);
           } else if (state === 'preset') {
             h += renderPresetBody(stage, r, busy);
@@ -1822,7 +1969,8 @@
             h += undoBtn;
           }
           // 音声入力 (フェーズ1試作): マスキングと搭載のカードだけに大きなマイクボタンを置く
-          if (stage.code === 'mask' || stage.code === 'load') {
+          // 搭載で台車移動・ワーク移動を選んでいる/記録中の間は出さない (音声は搭載として送るため)。
+          if (stage.code === 'mask' || (stage.code === 'load' && !loadMoveActive && loadKind !== 'move')) {
             var vListening = (voiceListeningStage === stage.code);
             h += '<button type="button" class="btn btn-voice' + (vListening ? ' is-listening' : '') + '" data-voice="' + stage.code + '">' +
               BICON.mic + (vListening ? '聞き取り中…（押すと停止）' : '音声で入力') + '</button>';
@@ -1841,6 +1989,21 @@
           var startUi = actUi(stage.code, 'start', ICONS[stage.icon] + '開始');
           var h = '<div class="work-line big">' + (label ? esc(label) : '<span class="dim">ワーク未登録</span>') + '</div>';
           h += '<button type="button" class="btn btn-start' + startUi.cls + '" data-act="start" data-stage="' + stage.code + '"' + (startUi.dis || (!canWrite ? ' disabled' : '')) + '>' + startUi.html + '</button>';
+          return h;
+        }
+
+        // 搭載カード: 台車移動・ワーク移動の記録中 body。
+        // 自由記録として送った開始はボードに出ないので、開始したワークを
+        // ページ側 (loadMove) に保持して完了・取消まで固定表示にする
+        // (自由記録カードの freeStartedName と同じ考え方)。
+        function renderLoadMoveBody() {
+          var dis = !canWrite ? ' disabled' : '';
+          var h = '<div class="free-locked">記録中：台車移動・ワーク移動<span class="free-locked-sub">' + esc(workLabel(loadMove)) + '／完了・取消までワークは変更できません</span></div>';
+          if (loadMove.start) h += '<div class="meta-line">開始 <strong>' + esc(loadMove.start) + '</strong></div>';
+          var mDoneUi = actUi('loadmove', 'done', BICON.check + '完了');
+          var mUndoUi = actUi('loadmove', 'undo', '取消');
+          h += '<button type="button" class="btn btn-done' + mDoneUi.cls + '" data-m-act="done"' + (mDoneUi.dis || dis) + '>' + mDoneUi.html + '</button>';
+          h += '<button type="button" class="btn-undo' + mUndoUi.cls + '" data-m-act="undo"' + (mUndoUi.dis || dis) + '>' + mUndoUi.html + '</button>';
           return h;
         }
 
@@ -1896,7 +2059,9 @@
           // HMのセット塗装は2台で1組 (例: HM300 F + HM400 R)。
           // 機種にHMを選んだときだけ2台目の入力欄を出し、開始から取消までの
           // 全ての送信に2台目を model2 として同梱して1回で送る。
-          if (man.model === 'HM') {
+          // 例外: 搭載で「台車移動・ワーク移動」を選んだときは出さない
+          // (移動の記録は1台目に対して1回だけ残す。その他作業で二重に数えないため)。
+          if (man.model === 'HM' && !(stage.code === 'load' && loadKind === 'move')) {
             if (!manual2[stage.code]) manual2[stage.code] = { gata: '', kubun: (man.kubun === 'R' ? 'F' : 'R'), kiban: '' };
             var man2v = manual2[stage.code];
             h += '<div class="manual-label">手入力（2台目・セット）</div>';
@@ -1928,10 +2093,28 @@
             if (man2u.kiban) unit2 = { model: 'HM' + (man2u.gata || ''), kubun: man2u.kubun || '―', kiban: man2u.kiban };
           }
 
+          // 搭載カードだけ: 作業の種類を選べる。台車やワークの移動だけを行う
+          // ときは搭載（のせ）にはせず、自由記録として「台車移動・ワーク移動」
+          // で残す (日報ではその他作業の1行として扱う決まりのため)。
+          if (stage.code === 'load') {
+            var lkDis = (!canWrite || busy || isBusyKey('loadmove')) ? ' disabled' : '';
+            h += '<div class="manual-label">作業の種類</div>';
+            h += '<div class="free-procs" role="group" aria-label="作業の種類">';
+            h += '<button type="button" class="proc-chip' + (loadKind === 'load' ? ' selected' : '') + '" data-lkind="load" aria-pressed="' + (loadKind === 'load' ? 'true' : 'false') + '"' + lkDis + '>搭載</button>';
+            h += '<button type="button" class="proc-chip' + (loadKind === 'move' ? ' selected' : '') + '" data-lkind="move" aria-pressed="' + (loadKind === 'move' ? 'true' : 'false') + '"' + lkDis + '>台車移動・ワーク移動</button>';
+            h += '</div>';
+          }
+
           if (effective) {
-            var startUi2 = actUi(stage.code, 'start', ICONS[stage.icon] + '開始');
-            h += '<div class="selected-note">' + esc(workLabel(effective)) + (unit2 ? ' ＋ ' + esc(workLabel(unit2)) + '（セット）' : '') + '</div>';
-            h += '<button type="button" class="btn btn-start' + startUi2.cls + '" data-act="start" data-stage="' + stage.code + '"' + (startUi2.dis || (!canWrite ? ' disabled' : '')) + '>' + startUi2.html + '</button>';
+            if (stage.code === 'load' && loadKind === 'move') {
+              var mStartUi = actUi('loadmove', 'start', ICONS[stage.icon] + '開始');
+              h += '<div class="selected-note">' + esc(workLabel(effective)) + '（台車移動・ワーク移動で記録）</div>';
+              h += '<button type="button" class="btn btn-start' + mStartUi.cls + '" data-m-act="start"' + (mStartUi.dis || (!canWrite ? ' disabled' : '')) + '>' + mStartUi.html + '</button>';
+            } else {
+              var startUi2 = actUi(stage.code, 'start', ICONS[stage.icon] + '開始');
+              h += '<div class="selected-note">' + esc(workLabel(effective)) + (unit2 ? ' ＋ ' + esc(workLabel(unit2)) + '（セット）' : '') + '</div>';
+              h += '<button type="button" class="btn btn-start' + startUi2.cls + '" data-act="start" data-stage="' + stage.code + '"' + (startUi2.dis || (!canWrite ? ' disabled' : '')) + '>' + startUi2.html + '</button>';
+            }
             if (sel && sel.source === 'cand') {
               h += '<button type="button" class="btn-clear" data-clear="' + stage.code + '">選択をやめる</button>';
             }
@@ -2034,6 +2217,17 @@
         // 初期候補を使う。空のリストを保存した場合はそれも尊重する (全削除も可能)。
         function loadFreeNames() {
           try {
+            // 版管理: 保存側のバージョンが古ければ、新しい初期候補で一度だけ
+            // 置き換えて版を進める (全員の端末に新しい候補を行き渡らせるため)。
+            var ver = parseInt(window.localStorage.getItem(FREE_NAMES_VER_KEY) || '0', 10) || 0;
+            if (ver < FREE_NAMES_VER) {
+              var defs = FREE_NAME_DEFAULTS.slice();
+              try {
+                window.localStorage.setItem(FREE_NAMES_KEY, JSON.stringify(defs));
+                window.localStorage.setItem(FREE_NAMES_VER_KEY, String(FREE_NAMES_VER));
+              } catch (e) { /* 保存できない環境では今回の表示だけ初期候補にする */ }
+              return defs;
+            }
             var raw = window.localStorage.getItem(FREE_NAMES_KEY);
             if (raw) {
               var arr = JSON.parse(raw);
@@ -2049,7 +2243,10 @@
           return FREE_NAME_DEFAULTS.slice();
         }
         function saveFreeNames() {
-          try { window.localStorage.setItem(FREE_NAMES_KEY, JSON.stringify(freeNames)); } catch (e) { /* 保存できない環境では今回の表示だけに反映 */ }
+          try {
+            window.localStorage.setItem(FREE_NAMES_KEY, JSON.stringify(freeNames));
+            window.localStorage.setItem(FREE_NAMES_VER_KEY, String(FREE_NAMES_VER));
+          } catch (e) { /* 保存できない環境では今回の表示だけに反映 */ }
         }
 
         // 「その他」で実際に proc として送る名前: 自由記入欄に書いてあればその文字、
@@ -2561,11 +2758,729 @@
           });
         }
 
+        /* ---------- 持ってきてほしいカード (大型溶接班への持込依頼・全作業者) ---------- */
+        // 大型溶接班へトラバーサで持ってきてほしいワークと希望時刻を伝えるカード。
+        // 登録・時刻変更・取消・持ってきた・ヤード直接追加・信号の上書きは、
+        // 既存カードと同じ JSONP 方式で中継へ st=bring として送る。
+        // 一覧は表示用シートの「持込依頼」「ストックヤード」タブを、ボード読み取りと
+        // 同じ gviz 方式で読む。列は見出し行の文字から探す (搭載順キューと同じ読み方)。
+        // タブがまだ無い (中継の貼り付け前) 場合は、カードに「準備中」とだけ出し、
+        // 他のカードや画面全体には影響させない。
+        var BRING_STAGE = { code: 'bring', color: '#2fb3a6', rgb: '47,179,166' };
+        var BRING_MODELS = ['HD1500', 'WA900R', 'WA800R', 'WD900R', 'WD800R', 'WA700R', 'WT150', 'WT250', 'WT500'];
+        var BRING_YARD_YELLOW = 3; // ストックヤードの信号 (既定): 使われている区画がこの数で黄 (自動判定)
+        var BRING_YARD_RED = 4; // ストックヤードの信号 (既定): 使われている区画がこの数で赤 (自動判定)
+
+        function bringTimeOptions() {
+          var list = [];
+          for (var hh = 5; hh <= 21; hh++) {
+            [0, 15, 30, 45].forEach(function (mm) { list.push(pad2(hh) + ':' + pad2(mm)); });
+          }
+          return list;
+        }
+        // 希望時刻の初期値: いまから一番近い次の15分刻み
+        function defaultBringTime() {
+          var times = bringTimeOptions();
+          var d = new Date();
+          var target = Math.ceil((d.getHours() * 60 + d.getMinutes() + 1) / 15) * 15;
+          for (var i = 0; i < times.length; i++) {
+            var p = times[i].split(':');
+            if ((+p[0]) * 60 + (+p[1]) >= target) return times[i];
+          }
+          return times[times.length - 1];
+        }
+
+        // 任意タブの gviz 読み取り (loadSheet と同じ responseHandler 方式)。
+        // タブが無い・読めない場合は onErr へ回し、呼び出し側で「準備中」に倒す。
+        function loadGvizTab(tab, onOk, onErr) {
+          var cbName = 'wsTab_' + (++jsonpSeq) + '_' + Date.now();
+          var script = document.createElement('script');
+          var done = false;
+          var timer = setTimeout(function () { fail(); }, 15000);
+          function cleanup() {
+            clearTimeout(timer);
+            try { delete window[cbName]; } catch (e) { window[cbName] = undefined; }
+            if (script.parentNode) script.parentNode.removeChild(script);
+          }
+          function fail() {
+            if (done) return; done = true; cleanup();
+            onErr && onErr();
+          }
+          window[cbName] = function (data) {
+            if (done) return; done = true; cleanup();
+            if (!data || data.status === 'error' || !data.table || !data.table.rows) { onErr && onErr(); return; }
+            onOk && onOk(data.table.rows);
+          };
+          script.onerror = fail;
+          var tqx = 'out:json;responseHandler:' + cbName;
+          script.src = 'https://docs.google.com/spreadsheets/d/' + SHEET_ID +
+            '/gviz/tq?tqx=' + encodeURIComponent(tqx) +
+            '&sheet=' + encodeURIComponent(tab) +
+            '&headers=0&_=' + Date.now();
+          document.body.appendChild(script);
+        }
+
+        // セルの日付を読む: gviz の Date(...) 形式と、表示形式 (2026/12/10 等) の両方に対応
+        function parseDateParts(row, idx) {
+          if (!row || !row.c || idx == null || idx < 0) return null;
+          var c = row.c[idx];
+          if (!c) return null;
+          var m;
+          if (typeof c.v === 'string') {
+            m = /^Date\((\d+),(\d+),(\d+)/.exec(c.v);
+            if (m) return { y: +m[1], mo: (+m[2]) + 1, d: +m[3] };
+          }
+          var s = String((c.f !== undefined && c.f !== null && c.f !== '') ? c.f : (c.v == null ? '' : c.v));
+          m = /(\d{4})[年\/\-.](\d{1,2})[月\/\-.](\d{1,2})/.exec(s);
+          if (m) return { y: +m[1], mo: +m[2], d: +m[3] };
+          m = /(\d{1,2})[月\/\-.](\d{1,2})/.exec(s);
+          if (m) return { y: new Date().getFullYear(), mo: +m[1], d: +m[2] };
+          return null;
+        }
+        // 日付列が無い・読めない行は隠さず、読めて今日でない行だけを外す
+        function isTodayCell(row, idx) {
+          if (idx == null || idx < 0) return true;
+          var p = parseDateParts(row, idx);
+          if (!p) return true;
+          var d = new Date();
+          return p.y === d.getFullYear() && p.mo === d.getMonth() + 1 && p.d === d.getDate();
+        }
+        // セルの時刻を HH:MM で読む (時刻だけのセルは Date(1899,11,30,H,M,S) で来ることがある)
+        function timeText(row, idx) {
+          if (!row || !row.c || idx == null || idx < 0) return '';
+          var c = row.c[idx];
+          if (!c) return '';
+          var s = String((c.f !== undefined && c.f !== null && c.f !== '') ? c.f : (c.v == null ? '' : c.v));
+          var m = /(\d{1,2}):(\d{2})/.exec(s);
+          if (m) return pad2(+m[1]) + ':' + m[2];
+          var dm = /^Date\(\d+,\d+,\d+,(\d+),(\d+)/.exec(String(c.v == null ? '' : c.v));
+          if (dm) return pad2(+dm[1]) + ':' + pad2(+dm[2]);
+          return '';
+        }
+        function timeToMin(t) {
+          var m = /^(\d{1,2}):(\d{2})$/.exec(t || '');
+          return m ? (+m[1]) * 60 + (+m[2]) : null;
+        }
+
+        // 見出し行を探して列番号を引く。spec は {キー: [見出しに含まれる文字…]}。
+        // 「機種」を含む行 (先頭3行まで) を見出し行とし、無ければ null (=まだ準備できていない)。
+        function tabColMap(rows, spec) {
+          if (!rows) return null;
+          for (var r = 0; r < Math.min(3, rows.length); r++) {
+            var row = rows[r];
+            if (!row || !row.c) continue;
+            var hasModel = false;
+            for (var i = 0; i < row.c.length; i++) {
+              if (cellVal(row, i).indexOf('機種') >= 0) { hasModel = true; break; }
+            }
+            if (!hasModel) continue;
+            var cols = {};
+            Object.keys(spec).forEach(function (k) { cols[k] = -1; });
+            for (var j = 0; j < row.c.length; j++) {
+              var hv = cellVal(row, j);
+              if (!hv) continue;
+              Object.keys(spec).forEach(function (k) {
+                if (cols[k] >= 0) return;
+                for (var n = 0; n < spec[k].length; n++) {
+                  if (hv.indexOf(spec[k][n]) >= 0) { cols[k] = j; break; }
+                }
+              });
+            }
+            return { headerIdx: r, cols: cols };
+          }
+          return null;
+        }
+
+        // 「持込依頼」タブ: 登録日が今日の行だけを希望時刻順に返す。
+        // 見出しが読めなければ 'missing' (準備中) を返す。
+        function parseBringRows(rows) {
+          var map = tabColMap(rows, {
+            date: ['登録日', '日付'], model: ['機種'], kubun: ['区分'],
+            kiban: ['機番', '号機'], time: ['希望時刻', '希望'], prev: ['変更前'],
+            memo: ['メモ', '備考'], status: ['状態'], worker: ['登録者', '担当']
+          });
+          if (!map || map.cols.model < 0) return 'missing';
+          var cols = map.cols;
+          var list = [];
+          for (var i = map.headerIdx + 1; i < rows.length; i++) {
+            var row = rows[i];
+            var model = cellVal(row, cols.model);
+            var kubun = cols.kubun >= 0 ? cellVal(row, cols.kubun) : '';
+            var kiban = cols.kiban >= 0 ? cellVal(row, cols.kiban) : '';
+            if (!model && !kiban) continue;
+            var status = cols.status >= 0 ? cellVal(row, cols.status) : '';
+            if (status.indexOf('持ってきた') >= 0 || status.indexOf('受入') >= 0) continue; // 受入済みはヤード側に出る
+            if (!isTodayCell(row, cols.date)) continue;
+            list.push({
+              model: model, kubun: kubun || '―', kiban: kiban,
+              time: timeText(row, cols.time),
+              prev: timeText(row, cols.prev),
+              memo: cols.memo >= 0 ? cellVal(row, cols.memo) : '',
+              worker: cols.worker >= 0 ? cellVal(row, cols.worker) : ''
+            });
+          }
+          list.sort(function (a, b) {
+            var am = timeToMin(a.time), bm = timeToMin(b.time);
+            if (am == null && bm == null) return 0;
+            if (am == null) return 1;
+            if (bm == null) return -1;
+            return am - bm;
+          });
+          return list;
+        }
+
+        // 区画の表記を '①'〜'④' にそろえる。'1' / '区画1' なども同じ区画として読む。
+        var ZONE_CIRCLED = ['①', '②', '③', '④'];
+        function normalizeZone(v) {
+          var s = String(v == null ? '' : v).trim();
+          if (!s) return '';
+          for (var i = 0; i < ZONE_CIRCLED.length; i++) {
+            if (s.indexOf(ZONE_CIRCLED[i]) >= 0) return ZONE_CIRCLED[i];
+          }
+          var m = /([1-4])/.exec(s);
+          return m ? ZONE_CIRCLED[+m[1] - 1] : '';
+        }
+        function zoneLabel(z) { return z ? '区画' + z : '区画未指定'; }
+        // 信号の手動上書きの文言を 'red' / 'yellow' / 'blue' に読む (空欄・その他は自動)。
+        function parseSignalWord(s) {
+          var t = String(s == null ? '' : s);
+          if (/赤|red/i.test(t)) return 'red';
+          if (/黄|yellow/i.test(t)) return 'yellow';
+          if (/青|blue/i.test(t)) return 'blue';
+          return '';
+        }
+        // ヤードタブ H列の設定を読む: H1=手動上書き、H2=黄のしきい値、H3=赤のしきい値。
+        // H列に数値が並んでいれば上から黄・赤と読む (見出し行のラベルがあっても読み飛ばせる)。
+        function readYardSettings(rows) {
+          var override = '';
+          var nums = [];
+          for (var i = 0; i < Math.min(4, rows.length); i++) {
+            var v = cellVal(rows[i], 7);
+            if (!override) override = parseSignalWord(v);
+            var n = parseInt(v, 10);
+            if (!isNaN(n)) nums.push(n);
+          }
+          var yellow = nums.length ? nums[0] : BRING_YARD_YELLOW;
+          var red = nums.length > 1 ? nums[1] : BRING_YARD_RED;
+          if (!(yellow >= 1 && yellow <= 4)) yellow = BRING_YARD_YELLOW;
+          if (!(red >= 1 && red <= 4) || red <= yellow) red = BRING_YARD_RED;
+          return { override: override, yellow: yellow, red: red };
+        }
+        // ヤード内にあるワークの台数: リストの行数そのもの (直載せはヤードに入らない)。
+        // 正しく運用されていれば1ワーク＝1区画なので、行数が区画の使用台数になる。
+        function yardUsedCount(list) {
+          return list.length;
+        }
+
+        // 「ストックヤード」タブ: 今日の行 (待っているワーク) を返す。
+        // 6列 (A機種 B区分 C機番 D区画 E到着時刻 F登録日)。マスキングを始めても
+        // 区画は空かないので、作業開始ではヤードから外さない。
+        function parseYardRows(rows) {
+          var map = tabColMap(rows, {
+            date: ['登録日', '日付'], model: ['機種'], kubun: ['区分'],
+            kiban: ['機番', '号機'], zone: ['区画'], arrived: ['到着']
+          });
+          if (!map || map.cols.model < 0) return 'missing';
+          var cols = map.cols;
+          var list = [];
+          for (var i = map.headerIdx + 1; i < rows.length; i++) {
+            var row = rows[i];
+            var model = cellVal(row, cols.model);
+            var kubun = cols.kubun >= 0 ? cellVal(row, cols.kubun) : '';
+            var kiban = cols.kiban >= 0 ? cellVal(row, cols.kiban) : '';
+            if (!model && !kiban) continue;
+            if (!isTodayCell(row, cols.date)) continue;
+            list.push({
+              model: model, kubun: kubun || '―', kiban: kiban,
+              zone: cols.zone >= 0 ? normalizeZone(cellVal(row, cols.zone)) : '',
+              arrived: timeText(row, cols.arrived)
+            });
+          }
+          var settings = readYardSettings(rows);
+          list.override = settings.override;
+          list.yellowAt = settings.yellow;
+          list.redAt = settings.red;
+          list.usedZones = yardUsedCount(list);
+          return list;
+        }
+
+        function loadBringTabs() {
+          loadGvizTab('持込依頼', function (rows) {
+            bringReq = parseBringRows(rows);
+            render();
+          }, function () {
+            if (bringReq === null) bringReq = 'missing';
+            render();
+          });
+          loadGvizTab('ストックヤード', function (rows) {
+            bringYard = parseYardRows(rows);
+            render();
+          }, function () {
+            if (bringYard === null) bringYard = 'missing';
+            render();
+          });
+        }
+
+        function bringWorkKey(w) {
+          return 'bring:' + (w.model || '') + '|' + (w.kubun || '―') + '|' + (w.kiban || '');
+        }
+        function bringFormWork() {
+          var model = (bringForm.modelText || '').trim() || bringForm.chip || '';
+          return { model: model, kubun: bringForm.kubun || '―', kiban: (bringForm.kiban || '').replace(/[^0-9]/g, '') };
+        }
+
+        // 成功表示を始める (beginSuccess と同じ流儀。終わったら持込タブを読み直す)
+        function beginBringSuccess(key, act) {
+          successState[key] = { act: act, expires: Date.now() + 1700 };
+          if (successTimers[key]) clearTimeout(successTimers[key]);
+          successTimers[key] = setTimeout(function () {
+            delete successState[key];
+            delete successTimers[key];
+            loadBringTabs();
+            render();
+          }, 1750);
+        }
+
+        // 持込依頼の中継呼び出し: callRelay / callQueueRelay と同じ JSONP 方式・
+        // パラメータ形式 (key・w・st=bring・act・model・kubun・kiban + 追加分)。
+        // uiAct はボタンの送信中/成功表示に使う act (信号は mode を使う)。
+        function callBringRelay(act, work, extra, key, okMsg, uiAct, onOk) {
+          if (!canWrite || isBusyKey(key)) return;
+          var uAct = uiAct || act;
+          sending[key] = true;
+          pendingAct[key] = uAct;
+          render();
+          var qs = new URLSearchParams();
+          qs.set('key', KEY);
+          qs.set('w', WORKER);
+          qs.set('st', 'bring');
+          qs.set('act', act);
+          if (work) {
+            qs.set('model', work.model || '');
+            qs.set('kubun', work.kubun || '');
+            qs.set('kiban', work.kiban || '');
+          }
+          if (extra) {
+            Object.keys(extra).forEach(function (k) { qs.set(k, extra[k]); });
+          }
+          jsonp(RELAY + (RELAY.indexOf('?') >= 0 ? '&' : '?') + qs.toString(), 20000,
+            function (resp) {
+              sending[key] = false;
+              delete pendingAct[key];
+              if (resp && resp.ok) {
+                if (onOk) onOk();
+                if (act === 'done') vibrate('done'); else vibrate('success');
+                flashSuccess('bring');
+                showToast(okMsg + ' ' + (resp.time || nowHHMM()), false);
+                beginBringSuccess(key, uAct);
+                render();
+              } else {
+                vibrate('error');
+                showToast('記録できませんでした。もう一度押してください。', true);
+                render();
+              }
+            },
+            function () {
+              sending[key] = false;
+              delete pendingAct[key];
+              vibrate('error');
+              showToast('中継へ届きませんでした。通信状態を確認してもう一度押してください。', true);
+              render();
+            });
+        }
+
+        // 希望時刻のロール (日報の締め時刻ロールと同じ部品・同じ操作)
+        function bringWheelHtml(scrollId, currentId, valAttr, times, selected) {
+          var h = '<div class="report-wheel-wrap">';
+          h += '<div class="report-wheel-hint">上下にスクロールして選ぶ</div>';
+          h += '<div class="time-wheel">';
+          h += '<div class="time-wheel-fade top" aria-hidden="true"></div><div class="time-wheel-fade bottom" aria-hidden="true"></div>';
+          h += '<div class="time-wheel-center" aria-hidden="true"></div>';
+          h += '<div class="time-wheel-scroll" id="' + scrollId + '" role="listbox" aria-label="希望時刻">';
+          times.forEach(function (t, i) {
+            var on = t === selected;
+            h += '<button type="button" class="time-wheel-item' + (on ? ' selected' : '') + '" role="option" aria-selected="' + (on ? 'true' : 'false') + '" ' + valAttr + '="' + t + '" data-wval="' + t + '" data-wheel-idx="' + i + '"><span>' + esc(t) + '</span></button>';
+          });
+          h += '</div></div>';
+          h += '<div class="time-wheel-current" id="' + currentId + '">選択中：<strong>' + esc(selected) + '</strong></div>';
+          h += '</div>';
+          return h;
+        }
+
+        function renderBringCard() {
+          var dis = !canWrite ? ' disabled' : '';
+          var bJust = (justDoneCode === 'bring' && (Date.now() - justDoneAt < 4000)) ? ' just-done' : '';
+          var h = '<section class="card' + bJust + '" style="--stage:' + BRING_STAGE.color + ';--stage-rgb:' + BRING_STAGE.rgb + '">';
+          h += '<div class="card-head"><span class="stage-dot" aria-hidden="true"></span><span class="stage-name">持ってきてほしい</span>';
+          if (Array.isArray(bringReq)) {
+            h += '<span class="status-pill empty">依頼 ' + bringReq.length + '件</span>';
+          }
+          h += '</div>';
+
+          // タブがまだ無い (中継の貼り付け前) 間は「準備中」だけを出す
+          if (bringReq === 'missing' || bringYard === 'missing') {
+            h += '<div class="bring-ready">準備中</div>';
+            h += '</section>';
+            return h;
+          }
+          if (!Array.isArray(bringReq) || !Array.isArray(bringYard)) {
+            h += '<div class="bring-ready">読み込み中…</div>';
+            h += '</section>';
+            return h;
+          }
+
+          /* --- 登録フォーム --- */
+          if (!bringForm.time) bringForm.time = defaultBringTime();
+          h += '<div class="cand-label">持ってきてほしいワーク</div>';
+          h += '<div class="free-procs" role="group" aria-label="機種">';
+          BRING_MODELS.forEach(function (m) {
+            h += '<button type="button" class="proc-chip' + (bringForm.chip === m ? ' selected' : '') + '" data-b-chip="' + esc(m) + '" aria-pressed="' + (bringForm.chip === m ? 'true' : 'false') + '">' + esc(m) + '</button>';
+          });
+          h += '</div>';
+          h += '<div class="free-custom"><input id="b-model-text" data-b-field="modelText" type="text" autocomplete="off" placeholder="候補にない機種はここに入力" aria-label="機種を手入力" value="' + esc(bringForm.modelText) + '"></div>';
+          h += '<div class="manual-grid" style="grid-template-columns:.75fr 1.25fr;">' +
+            '<div><label for="b-kubun">区分</label>' +
+            '<select id="b-kubun" data-b-field="kubun">' +
+            ['F', 'R', '―'].map(function (k) {
+              return '<option value="' + k + '"' + (bringForm.kubun === k ? ' selected' : '') + '>' + k + '</option>';
+            }).join('') +
+            '</select></div>' +
+            '<div><label for="b-kiban">機番</label>' +
+            '<input id="b-kiban" data-b-field="kiban" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="数字" value="' + esc(bringForm.kiban) + '"></div>' +
+            '</div>';
+          h += '<div class="manual-label">希望時刻</div>';
+          h += bringWheelHtml('bringWheelScroll', 'bringWheelCurrent', 'data-b-time', bringTimeOptions(), bringForm.time);
+          h += '<div class="free-custom"><input id="b-memo" data-b-field="memo" type="text" autocomplete="off" placeholder="メモ（任意）" aria-label="メモ" value="' + esc(bringForm.memo) + '"></div>';
+          var addUi = actUi('bring-add', 'add', ICONS.hook + '登録');
+          h += '<button type="button" class="btn btn-start' + addUi.cls + '" data-b-add="1"' + (addUi.dis || dis) + '>' + addUi.html + '</button>';
+
+          /* --- 今日の依頼 --- */
+          h += '<div class="cand-label">今日の依頼</div>';
+          if (!bringReq.length) {
+            h += '<div class="cand-none">依頼はまだありません</div>';
+          }
+          bringReq.forEach(function (w, idx) {
+            var key = bringWorkKey(w);
+            var busyRow = isBusyKey(key);
+            h += '<div class="bring-row">';
+            h += '<div class="bring-row-main"><span class="bring-work">' + esc(workLabel(w)) + '</span>' +
+              '<span class="bring-time">希望 ' + esc(w.time || '―') + '</span></div>';
+            if (w.prev && w.prev !== w.time) {
+              h += '<span class="bring-changed">変更あり（変更前 ' + esc(w.prev) + '）</span>';
+            }
+            var meta = [];
+            if (w.memo) meta.push(esc(w.memo));
+            if (w.worker) meta.push('登録 ' + esc(w.worker));
+            if (meta.length) h += '<div class="meta-line">' + meta.join(' ・ ') + '</div>';
+            if (bringDonePickKey === key) {
+              // 「持ってきた」を押したあと: 送る前に置いた区画を選ぶ。
+              // チップだけ選んで、確認ボタンで zone 付きで送る (選ばなければ zone なし)。
+              h += '<div class="zone-pick"><div class="zone-pick-label">置いた区画を選ぶ（直載せのときは「直載せ」）</div>';
+              h += '<div class="zone-chips" role="group" aria-label="置いた区画">';
+              ['①', '②', '③', '④', '直載せ'].forEach(function (z) {
+                var sel = (bringDoneZone[key] || '') === z;
+                h += '<button type="button" class="proc-chip' + (sel ? ' selected' : '') + '" data-b-zone="' + esc(z) + '" data-b-zkey="' + esc(key) + '" aria-pressed="' + (sel ? 'true' : 'false') + '">' + esc(z) + '</button>';
+              });
+              h += '</div>';
+              var selZone = bringDoneZone[key] || '';
+              var confirmLabel = selZone === '直載せ' ? '直載せで持ってきた'
+                : selZone ? '区画' + selZone + 'で持ってきた' : '区画なしで持ってきた';
+              var doneSendUi = actUi(key, 'done', BICON.check + confirmLabel);
+              h += '<button type="button" class="btn btn-sub btn-done' + doneSendUi.cls + '" data-b-done-send="' + idx + '"' + (doneSendUi.dis || dis) + '>' + doneSendUi.html + '</button>';
+              h += '<button type="button" class="btn-clear" data-b-zone-cancel="1">やめる</button></div>';
+            } else {
+              var doneUi = actUi(key, 'done', BICON.check + '持ってきた');
+              h += '<button type="button" class="btn btn-sub btn-done' + doneUi.cls + '" data-b-done="' + idx + '"' + (doneUi.dis || dis) + '>' + doneUi.html + '</button>';
+            }
+            if (bringEditKey === key) {
+              h += bringWheelHtml('bringEditWheelScroll', 'bringEditWheelCurrent', 'data-b-etime', bringTimeOptions(), bringEditTime || w.time || bringForm.time);
+              var timeUi = actUi(key, 'time', 'この時刻に変更');
+              h += '<button type="button" class="btn btn-sub btn-start' + timeUi.cls + '" data-b-time-send="' + idx + '"' + (timeUi.dis || dis) + '>' + timeUi.html + '</button>';
+              h += '<button type="button" class="btn-clear" data-b-time-close="1">閉じる</button>';
+            } else {
+              h += '<button type="button" class="btn btn-sub btn-fix" data-b-time-open="' + idx + '"' + (dis || (busyRow ? ' disabled' : '')) + '>時刻変更</button>';
+            }
+            var delUi = actUi(key, 'del', '取消');
+            h += '<button type="button" class="btn-undo' + delUi.cls + '" data-b-del="' + idx + '"' + (delUi.dis || dis) + '>' + delUi.html + '</button>';
+            h += '</div>';
+          });
+
+          /* --- ストックヤード --- */
+          h += '<div class="cand-label">ストックヤード</div>';
+          // 信号は、実際に使われている区画の数で決まる (手動上書きが最優先)。
+          var yardUsed = (typeof bringYard.usedZones === 'number') ? bringYard.usedZones : yardUsedCount(bringYard);
+          var yardOverride = bringYard.override || '';
+          var yardYellowAt = bringYard.yellowAt || BRING_YARD_YELLOW;
+          var yardRedAt = bringYard.redAt || BRING_YARD_RED;
+          var yardSig = yardOverride || (yardUsed >= yardRedAt ? 'red' : (yardUsed >= yardYellowAt ? 'yellow' : 'blue'));
+          var yardSigText = yardSig === 'red' ? '赤：混んでいるので持ってこないで'
+            : yardSig === 'yellow' ? '黄：あと1枠・直載せ可否を確認' : '青：空いている';
+          var yardCountText = '使用 ' + yardUsed + '区画';
+          if (bringYard.length !== yardUsed) yardCountText += '（' + bringYard.length + '件）';
+          if (yardOverride) yardCountText += '・手動';
+          h += '<div class="yard-signal ' + yardSig + '">' + yardSigText +
+            '<span class="yard-count">' + yardCountText + '</span></div>';
+          h += '<div class="free-note">信号は区画①〜④のうち、使われている数を数えたものです（待ち件数ではありません）。マスキングを始めても区画は空きません。直載せは数えません。青はヤードへ持ってきてよいという意味で、直載せできるという意味ではありません。</div>';
+          if (!bringYard.length) {
+            h += '<div class="cand-none">待っているワークはありません</div>';
+          }
+          bringYard.forEach(function (w, yidx) {
+            var ykey = bringWorkKey(w);
+            var delUi = actUi(ykey, 'yarddel', '区画から外す');
+            h += '<div class="yard-row"><span>' + esc(workLabel(w)) + '</span>' +
+              '<span class="yard-zone">' + esc(zoneLabel(w.zone)) + '</span>' +
+              (w.arrived ? '<span class="yard-arr">到着 ' + esc(w.arrived) + '</span>' : '') +
+              '<button type="button" class="yard-del' + delUi.cls + '" data-b-yarddel="' + yidx + '"' + (delUi.dis || dis) + '>' + delUi.html + '</button></div>';
+          });
+          h += '<div class="manual-label">ヤードへ直接追加する区画</div>';
+          h += '<div class="zone-chips" role="group" aria-label="ヤードへ追加する区画">';
+          ['①', '②', '③', '④'].forEach(function (z) {
+            var sel = bringYardZone === z;
+            h += '<button type="button" class="proc-chip' + (sel ? ' selected' : '') + '" data-b-yardzone="' + esc(z) + '" aria-pressed="' + (sel ? 'true' : 'false') + '">' + esc(z) + '</button>';
+          });
+          h += '</div>';
+          var yardUi = actUi('bring-yard', 'yardadd', ICONS.hook + 'ヤードへ直接追加');
+          h += '<button type="button" class="btn btn-sub btn-start' + yardUi.cls + '" data-b-yard="1"' + (yardUi.dis || dis) + '>' + yardUi.html + '</button>';
+          h += '<div class="free-note">上のフォームの機種・区分・機番で追加します。区画を選ばないときは区画未指定で追加します。</div>';
+          h += '<div class="manual-label">信号の上書き</div>';
+          var sigAutoUi = actUi('bring-signal', 'auto', '自動に戻す');
+          var sigRedUi = actUi('bring-signal', 'red', '赤にする');
+          var sigYellowUi = actUi('bring-signal', 'yellow', '黄にする');
+          var sigBlueUi = actUi('bring-signal', 'blue', '青にする');
+          h += '<button type="button" class="btn btn-sub btn-start' + sigAutoUi.cls + '" data-b-signal="auto"' + (sigAutoUi.dis || dis) + '>' + sigAutoUi.html + '</button>';
+          h += '<button type="button" class="btn btn-sub btn-int' + sigRedUi.cls + '" data-b-signal="red"' + (sigRedUi.dis || dis) + '>' + sigRedUi.html + '</button>';
+          h += '<button type="button" class="btn btn-sub btn-fix' + sigYellowUi.cls + '" data-b-signal="yellow"' + (sigYellowUi.dis || dis) + '>' + sigYellowUi.html + '</button>';
+          h += '<button type="button" class="btn btn-sub btn-done' + sigBlueUi.cls + '" data-b-signal="blue"' + (sigBlueUi.dis || dis) + '>' + sigBlueUi.html + '</button>';
+
+          h += '</section>';
+          return h;
+        }
+
+        // ロールの共通バインド: 中央の枠に来た時刻が選択になる (日報のロールと同じ方式)。
+        // 再描画するとスクロール位置が飛ぶため、選択の反映は DOM を直接書き換える。
+        function bindBringWheel(scrollId, currentId, onPick) {
+          var scrollEl = document.getElementById(scrollId);
+          if (!scrollEl) return;
+          var ITEM_H = 52;
+          var items = Array.prototype.slice.call(scrollEl.querySelectorAll('[data-wheel-idx]'));
+          if (!items.length) return;
+          var initIdx = 0;
+          items.forEach(function (it, i) { if (it.classList.contains('selected')) initIdx = i; });
+          scrollEl.scrollTop = initIdx * ITEM_H;
+          function apply(idx) {
+            if (idx < 0) idx = 0;
+            if (idx > items.length - 1) idx = items.length - 1;
+            var val = items[idx].getAttribute('data-wval');
+            items.forEach(function (it, i) {
+              var on = i === idx;
+              it.classList.toggle('selected', on);
+              it.setAttribute('aria-selected', on ? 'true' : 'false');
+            });
+            var cur = document.getElementById(currentId);
+            if (cur) {
+              cur.textContent = '';
+              cur.appendChild(document.createTextNode('選択中：'));
+              var st = document.createElement('strong');
+              st.textContent = val;
+              cur.appendChild(st);
+            }
+            onPick(val);
+          }
+          var raf = 0;
+          scrollEl.addEventListener('scroll', function () {
+            if (raf) return;
+            raf = requestAnimationFrame(function () {
+              raf = 0;
+              apply(Math.round(scrollEl.scrollTop / ITEM_H));
+            });
+          }, { passive: true });
+          items.forEach(function (item, i) {
+            item.addEventListener('click', function () {
+              try { scrollEl.scrollTo({ top: i * ITEM_H, behavior: 'smooth' }); }
+              catch (e) { scrollEl.scrollTop = i * ITEM_H; }
+              apply(i);
+            });
+          });
+        }
+
+        function bindBringEvents() {
+          if (!bringEl) return;
+          // 機種チップ: トグル。選んだら手入力欄より優先されるよう手入力は消す。
+          Array.prototype.forEach.call(bringEl.querySelectorAll('[data-b-chip]'), function (chip) {
+            chip.addEventListener('click', function () {
+              var m = chip.getAttribute('data-b-chip');
+              bringForm.chip = (bringForm.chip === m) ? '' : m;
+              if (bringForm.chip) bringForm.modelText = '';
+              render();
+            });
+          });
+          // フォームの入力: 入力中は再描画せず値だけ保持する (既存フォームと同じ流儀)
+          Array.prototype.forEach.call(bringEl.querySelectorAll('[data-b-field]'), function (f) {
+            var evt = f.tagName === 'SELECT' ? 'change' : 'input';
+            f.addEventListener(evt, function () {
+              var field = f.getAttribute('data-b-field');
+              if (field === 'kiban') {
+                bringForm.kiban = f.value.replace(/[^0-9]/g, '');
+                if (f.value !== bringForm.kiban) f.value = bringForm.kiban;
+              } else {
+                bringForm[field] = f.value;
+              }
+            });
+          });
+          // 希望時刻のロール
+          bindBringWheel('bringWheelScroll', 'bringWheelCurrent', function (val) { bringForm.time = val; });
+          // 登録
+          var addBtn = bringEl.querySelector('[data-b-add]');
+          if (addBtn) {
+            addBtn.addEventListener('click', function () {
+              var work = bringFormWork();
+              if (!work.model) {
+                vibrate('error');
+                showToast('機種を選ぶか入力してください。', true);
+                return;
+              }
+              if (!bringForm.time) bringForm.time = defaultBringTime();
+              callBringRelay('add', work, { time: bringForm.time, memo: (bringForm.memo || '').trim() }, 'bring-add', '✓ 登録しました', null, function () {
+                bringForm.chip = '';
+                bringForm.modelText = '';
+                bringForm.kiban = '';
+                bringForm.memo = '';
+              });
+            });
+          }
+          // 行ボタン: 持ってきた / 取消
+          // 「持ってきた」はすぐ送らず、まず区画を選ぶパネルを開く。
+          Array.prototype.forEach.call(bringEl.querySelectorAll('[data-b-done]'), function (btn) {
+            btn.addEventListener('click', function () {
+              var w = bringReq[parseInt(btn.getAttribute('data-b-done'), 10) || 0];
+              if (!w) return;
+              bringDonePickKey = bringWorkKey(w);
+              render();
+            });
+          });
+          // 区画チップ: 選ぶだけ (もう一度押すと選択を外す)。送信は確認ボタンで行う。
+          Array.prototype.forEach.call(bringEl.querySelectorAll('[data-b-zone]'), function (chip) {
+            chip.addEventListener('click', function () {
+              var key = chip.getAttribute('data-b-zkey');
+              var z = chip.getAttribute('data-b-zone');
+              bringDoneZone[key] = (bringDoneZone[key] === z) ? '' : z;
+              render();
+            });
+          });
+          var zoneCancel = bringEl.querySelector('[data-b-zone-cancel]');
+          if (zoneCancel) {
+            zoneCancel.addEventListener('click', function () { bringDonePickKey = null; render(); });
+          }
+          // 区画の確認ボタン: 選んだ区画を zone として act=done と一緒に送る。
+          // 選んでいなければ zone なし (中継が区画未指定として記録する)。
+          Array.prototype.forEach.call(bringEl.querySelectorAll('[data-b-done-send]'), function (btn) {
+            btn.addEventListener('click', function () {
+              var w = bringReq[parseInt(btn.getAttribute('data-b-done-send'), 10) || 0];
+              if (!w) return;
+              var key = bringWorkKey(w);
+              var z = bringDoneZone[key] || '';
+              callBringRelay('done', { model: w.model, kubun: w.kubun, kiban: w.kiban },
+                z ? { zone: z } : null, key, '✓ 持ってきた にしました', null, function () {
+                  bringDonePickKey = null;
+                  delete bringDoneZone[key];
+                });
+            });
+          });
+          // ヤード一覧: 区画から外す
+          Array.prototype.forEach.call(bringEl.querySelectorAll('[data-b-yarddel]'), function (btn) {
+            btn.addEventListener('click', function () {
+              var w = bringYard[parseInt(btn.getAttribute('data-b-yarddel'), 10) || 0];
+              if (!w) return;
+              callBringRelay('yarddel', { model: w.model, kubun: w.kubun, kiban: w.kiban },
+                null, bringWorkKey(w), '✓ ヤードから外しました');
+            });
+          });
+          // ヤードへ直接追加する区画のチップ: 選ぶだけ (もう一度押すと選択を外す)。
+          Array.prototype.forEach.call(bringEl.querySelectorAll('[data-b-yardzone]'), function (chip) {
+            chip.addEventListener('click', function () {
+              var z = chip.getAttribute('data-b-yardzone');
+              bringYardZone = (bringYardZone === z) ? '' : z;
+              render();
+            });
+          });
+          Array.prototype.forEach.call(bringEl.querySelectorAll('[data-b-del]'), function (btn) {
+            btn.addEventListener('click', function () {
+              var w = bringReq[parseInt(btn.getAttribute('data-b-del'), 10) || 0];
+              if (!w) return;
+              callBringRelay('del', { model: w.model, kubun: w.kubun, kiban: w.kiban }, null, bringWorkKey(w), '✓ 取り消しました');
+            });
+          });
+          // 時刻変更: ロールを開く / 閉じる / 送信
+          Array.prototype.forEach.call(bringEl.querySelectorAll('[data-b-time-open]'), function (btn) {
+            btn.addEventListener('click', function () {
+              var w = bringReq[parseInt(btn.getAttribute('data-b-time-open'), 10) || 0];
+              if (!w) return;
+              bringEditKey = bringWorkKey(w);
+              bringEditTime = w.time || defaultBringTime();
+              render();
+            });
+          });
+          var timeClose = bringEl.querySelector('[data-b-time-close]');
+          if (timeClose) {
+            timeClose.addEventListener('click', function () { bringEditKey = null; render(); });
+          }
+          bindBringWheel('bringEditWheelScroll', 'bringEditWheelCurrent', function (val) { bringEditTime = val; });
+          Array.prototype.forEach.call(bringEl.querySelectorAll('[data-b-time-send]'), function (btn) {
+            btn.addEventListener('click', function () {
+              var w = bringReq[parseInt(btn.getAttribute('data-b-time-send'), 10) || 0];
+              if (!w) return;
+              if (!bringEditTime) bringEditTime = w.time || defaultBringTime();
+              callBringRelay('time', { model: w.model, kubun: w.kubun, kiban: w.kiban }, { time: bringEditTime }, bringWorkKey(w), '✓ 時刻を変更しました', null, function () {
+                bringEditKey = null;
+              });
+            });
+          });
+          // ヤードへ直接追加: フォームの機種・区分・機番を使う
+          var yardBtn = bringEl.querySelector('[data-b-yard]');
+          if (yardBtn) {
+            yardBtn.addEventListener('click', function () {
+              var work = bringFormWork();
+              if (!work.model) {
+                vibrate('error');
+                showToast('機種を選ぶか入力してください。', true);
+                return;
+              }
+              callBringRelay('yardadd', work, bringYardZone ? { zone: bringYardZone } : null,
+                'bring-yard', '✓ ヤードに追加しました', null, function () { bringYardZone = ''; });
+            });
+          }
+          // 信号の上書き
+          Array.prototype.forEach.call(bringEl.querySelectorAll('[data-b-signal]'), function (btn) {
+            btn.addEventListener('click', function () {
+              var mode = btn.getAttribute('data-b-signal');
+              var msg = mode === 'auto' ? '✓ 信号を自動に戻しました' : (mode === 'red' ? '✓ 信号を赤にしました' : (mode === 'yellow' ? '✓ 信号を黄にしました' : '✓ 信号を青にしました'));
+              callBringRelay('signal', null, { mode: mode }, 'bring-signal', msg, mode);
+            });
+          });
+        }
+
         /* ---------- 今日の日報カード (自由記録の下・いちばん最後・全作業者) ---------- */
         // 中継へ st=report で問い合わせ、自分 (w) のボタン記録の集計を表示する。
         // act=get で集計取得、act=close で締め。パラメータ形式・JSONP方式は既存カードと同じ。
         var REPORT_STAGE = { code: 'report', color: '#4f9cf9', rgb: '79,156,249' };
         var REPORT_COLS = ['M', 'のせ', 'A', 'PM', 'P', 'F', 'SA', '改造'];
+        // 押し忘れた記録の追加: 表示名と中継へ送る station キー (v19 の LABEL と同じ並び)。
+        // 仕上げ枠1→fin1、仕上げ枠2→fin2、その他→free (proc に作業名)。
+        var REPORT_ADD_STATIONS = [
+          { key: 'mask', label: 'マスキング' }, { key: 'load', label: '搭載' },
+          { key: 'shot', label: 'ショット' }, { key: 'air', label: 'エアブロー' },
+          { key: 'pmask', label: '塗装マスキング' }, { key: 'booth', label: '塗装ブース' },
+          { key: 'oven', label: '乾燥炉' }, { key: 'fin1', label: '仕上げ枠1' },
+          { key: 'fin2', label: '仕上げ枠2' }, { key: 'sub', label: 'サブ組立' },
+          { key: 'mod', label: '改造' }, { key: 'refill', label: '塗料交換' },
+          { key: 'free', label: 'その他' }
+        ];
+        function reportAddStationLabel(key) {
+          for (var i = 0; i < REPORT_ADD_STATIONS.length; i++) {
+            if (REPORT_ADD_STATIONS[i].key === key) return REPORT_ADD_STATIONS[i].label;
+          }
+          return '';
+        }
 
         // 確認の時間帯: 午前の確認 12:00〜12:45 / 午後の確認 16:30〜17:00
         function isReportCheckTime() {
@@ -2749,8 +3664,168 @@
           if (reportPdfUrl) {
             h += '<a class="report-pdf-link" href="' + esc(reportPdfUrl) + '" target="_blank" rel="noopener">PDFを開く</a>';
           }
+
+          // 押し忘れた記録の追加: 締め済みの日報には付けない (追加できない)。
+          if (closed) {
+            h += '<div class="report-none">締め済みのため、後からの追加はできません</div>';
+          } else {
+            h += renderReportAddForm(dis);
+          }
           h += '</section>';
           return h;
+        }
+
+        // 押し忘れた記録の追加フォーム: 工程・機種・区分・機番・開始/終了時刻。
+        // 機種・区分・機番の送り方は既存の手入力とまったく同じ形
+        // (機種は機種＋型式の結合、区分は F / R / ―、機番は数字だけ)。
+        // 「その他」の時は機種欄の代わりに作業名を入れる。機番が分からない時は空欄のまま。
+        function renderReportAddForm(dis) {
+          var f = addForm;
+          var busyAdd = isBusyKey('report-add');
+          var fdis = dis || (busyAdd ? ' disabled' : '');
+          var h = '<div class="add-form">';
+          h += '<div class="add-title">押し忘れた記録の追加</div>';
+          h += '<div class="free-note">開始だけ・終了だけ・両方のどれでも追加できます。追加した分は集計に反映されます。</div>';
+          h += '<div class="manual-label">工程</div>';
+          h += '<select id="add-station" class="add-select" data-add-field="station" aria-label="工程"' + fdis + '>' +
+            '<option value="">選択</option>' +
+            REPORT_ADD_STATIONS.map(function (s) {
+              return '<option value="' + s.key + '"' + (f.station === s.key ? ' selected' : '') + '>' + s.label + '</option>';
+            }).join('') +
+            '</select>';
+          if (f.station === 'free') {
+            h += '<div class="manual-label">作業名</div>';
+            h += '<div class="add-proc"><input id="add-proc" data-add-field="proc" type="text" autocomplete="off" placeholder="例：清掃・ゴム整理" aria-label="作業名" value="' + esc(f.proc || '') + '"' + fdis + '></div>';
+          } else if (f.station && f.station !== 'refill') {
+            h += '<div class="manual-label">機種・区分・機番</div>';
+            h += '<div class="manual-grid">' +
+              '<div><label for="add-model">機種</label>' +
+              '<select id="add-model" data-add-field="model" aria-label="機種"' + fdis + '>' +
+              '<option value="">選択</option>' +
+              ['HD', 'HM', 'WA', 'WD', 'GD', 'WT', 'HS'].map(function (m) {
+                return '<option value="' + m + '"' + (f.model === m ? ' selected' : '') + '>' + m + '</option>';
+              }).join('') +
+              '</select></div>' +
+              '<div><label for="add-gata">型式</label>' +
+              '<input id="add-gata" data-add-field="gata" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="数字" value="' + esc(f.gata || '') + '"' + fdis + '></div>' +
+              '<div><label for="add-kubun">区分</label>' +
+              '<select id="add-kubun" data-add-field="kubun" aria-label="区分"' + fdis + '>' +
+              ['F', 'R', '―'].map(function (k) {
+                return '<option value="' + k + '"' + (f.kubun === k ? ' selected' : '') + '>' + k + '</option>';
+              }).join('') +
+              '</select></div>' +
+              '<div><label for="add-kiban">機番</label>' +
+              '<input id="add-kiban" data-add-field="kiban" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="数字" value="' + esc(f.kiban || '') + '"' + fdis + '></div>' +
+              '</div>';
+            h += '<div class="free-note">機番が分からない時は空欄のままでよいです</div>';
+          }
+          h += '<div class="manual-label">時刻</div>';
+          h += '<div class="add-times">' +
+            '<div class="add-field"><label for="add-start">開始</label>' +
+            '<input id="add-start" data-add-field="start" type="time" autocomplete="off" aria-label="開始時刻" value="' + esc(f.start || '') + '"' + fdis + '></div>' +
+            '<div class="add-field"><label for="add-end">終了</label>' +
+            '<input id="add-end" data-add-field="end" type="time" autocomplete="off" aria-label="終了時刻" value="' + esc(f.end || '') + '"' + fdis + '></div>' +
+            '</div>';
+          if (addStatus) {
+            h += '<div class="add-status ' + (addStatus.ok ? 'ok' : 'err') + '">' + esc(addStatus.text) + '</div>';
+          }
+          var addUi = actUi('report-add', 'add', '追加する');
+          h += '<button type="button" class="btn btn-sub btn-start' + addUi.cls + '" data-rep-add="1"' + (addUi.dis || dis) + '>' + addUi.html + '</button>';
+          h += '</div>';
+          return h;
+        }
+
+        // 追加フォームの入力チェック。通れば中継へ送る内容を返し、ダメなら理由を返す。
+        function validateReportAdd() {
+          var f = addForm;
+          if (!f.station) return { error: '工程を選んでください' };
+          if (f.station === 'free' && !(f.proc || '').trim()) return { error: '作業名を入れてください' };
+          if (f.station !== 'free' && f.station !== 'refill' && !f.model) return { error: '機種を選んでください' };
+          var st = (f.start || '').trim(), en = (f.end || '').trim();
+          if (!st && !en) return { error: '開始か終了の時刻を入れてください' };
+          function norm(v) {
+            var m = /^(\d{1,2}):(\d{2})$/.exec(v);
+            if (!m) return null;
+            var hh = parseInt(m[1], 10), mm = parseInt(m[2], 10);
+            if (hh > 23 || mm > 59) return null;
+            return pad2(hh) + ':' + pad2(mm);
+          }
+          var nst = st ? norm(st) : '', nen = en ? norm(en) : '';
+          if (st && !nst) return { error: '開始時刻は「時：分」で入れてください' };
+          if (en && !nen) return { error: '終了時刻は「時：分」で入れてください' };
+          var isFree = f.station === 'free';
+          var p = {
+            station: f.station,
+            model: (isFree || f.station === 'refill') ? '' : (f.model + (f.gata || '')),
+            kubun: f.kubun || '―',
+            kiban: (f.kiban || '').replace(/[^0-9]/g, ''),
+            start: nst, end: nen,
+            proc: isFree ? (f.proc || '').trim() : ''
+          };
+          var label = reportAddStationLabel(p.station);
+          if (p.model) label += ' ' + p.model;
+          if (p.kubun && p.kubun !== '―') label += ' ' + p.kubun;
+          if (p.kiban) label += ' ' + p.kiban;
+          if (p.proc) label += ' ' + p.proc;
+          if (p.start || p.end) label += ' ' + (p.start || '―') + '〜' + (p.end || '―');
+          p.label = label;
+          return { payload: p };
+        }
+
+        // 押し忘れた記録の追加: 中継へ st=report&act=add を既存の日報の集計と
+        // 同じ JSONP 方式で送る。station は表示名ではなくキーで送る。
+        // 成功したらフォームの時刻・作業名・機番を空にして、集計を再取得して
+        // カードを描き直す。失敗したら結果をはっきり表示して再試行できるようにする。
+        function callReportAdd(p) {
+          if (!canWrite || isBusyKey('report-add')) return;
+          // 集計を取り直すと内容が変わるため、生成済みPDFのリンクは破棄する
+          reportPdfUrl = null;
+          sending['report-add'] = true;
+          pendingAct['report-add'] = 'add';
+          render();
+          var qs = new URLSearchParams();
+          qs.set('key', KEY);
+          qs.set('w', WORKER);
+          qs.set('st', 'report');
+          qs.set('act', 'add');
+          qs.set('station', p.station);
+          qs.set('model', p.model || '');
+          qs.set('kubun', p.kubun || '');
+          qs.set('kiban', p.kiban || '');
+          if (p.start) qs.set('start', p.start);
+          if (p.end) qs.set('end', p.end);
+          if (p.station === 'free') qs.set('proc', p.proc || '');
+          jsonp(RELAY + (RELAY.indexOf('?') >= 0 ? '&' : '?') + qs.toString(), 20000,
+            function (resp) {
+              sending['report-add'] = false;
+              delete pendingAct['report-add'];
+              if (resp && resp.ok && resp.report) {
+                reportData = resp.report;
+                reportError = false;
+                addStatus = { ok: true, text: '追加しました：' + p.label };
+                addForm.start = ''; addForm.end = ''; addForm.proc = ''; addForm.kiban = '';
+                vibrate('success');
+                flashSuccess('report');
+                beginSuccess('report-add', 'add');
+                showToast('✓ 追加しました ' + nowHHMM(), false);
+                render();
+                // 追加後は集計を再取得してカードを描き直す
+                callReportRelay('get');
+              } else {
+                addStatus = { ok: false, text: '追加できませんでした。もう一度押してください。' };
+                vibrate('error');
+                showToast('追加できませんでした。もう一度押してください。', true);
+                render();
+              }
+            },
+            function () {
+              sending['report-add'] = false;
+              delete pendingAct['report-add'];
+              addStatus = { ok: false, text: '中継へ届きませんでした。通信状態を確認してもう一度押してください。' };
+              vibrate('error');
+              showToast('中継へ届きませんでした。通信状態を確認してもう一度押してください。', true);
+              render();
+            });
         }
 
         // 日報の中継呼び出し: st=report / act=get|close。送信中は他のカードと
@@ -2790,9 +3865,26 @@
                   }
                   vibrate('success');
                 }
+                // 集計未取得のまま「追加する」を押していた場合: 締め済みなら送らず、
+                // そうでなければ送り待ちの追加を送る
+                if (act === 'get' && reportAddPending) {
+                  var pend = reportAddPending; reportAddPending = null;
+                  if (reportData.closed) {
+                    addStatus = { ok: false, text: '締め済みのため追加できませんでした' };
+                    vibrate('error');
+                  } else {
+                    render();
+                    callReportAdd(pend);
+                    return;
+                  }
+                }
                 render();
               } else {
                 reportChipsPending = false;
+                if (reportAddPending) {
+                  reportAddPending = null;
+                  addStatus = { ok: false, text: '集計を取得できませんでした。通信状態を確認してもう一度押してください。' };
+                }
                 reportError = true;
                 vibrate('error');
                 render();
@@ -2802,6 +3894,10 @@
               sending['report'] = false;
               delete pendingAct['report'];
               reportChipsPending = false;
+              if (reportAddPending) {
+                reportAddPending = null;
+                addStatus = { ok: false, text: '集計を取得できませんでした。通信状態を確認してもう一度押してください。' };
+              }
               reportError = true;
               vibrate('error');
               render();
@@ -2919,6 +4015,41 @@
             cancelBtn.addEventListener('click', function () {
               resetReportCloseState();
               render();
+            });
+          }
+          // 追加フォーム: 時刻・作業名の入力中は再描画せず入力値を保持し、
+          // 工程のセレクトだけ出し分けのため描き直す (既存の手入力と同じ流儀)。
+          var addFields = reportEl.querySelectorAll('[data-add-field]');
+          Array.prototype.forEach.call(addFields, function (f) {
+            var evt = f.tagName === 'SELECT' ? 'change' : 'input';
+            f.addEventListener(evt, function () {
+              var field = f.getAttribute('data-add-field');
+              if (field === 'kiban' || field === 'gata') addForm[field] = f.value.replace(/[^0-9]/g, '');
+              else addForm[field] = f.value;
+              if (field === 'station') render();
+            });
+          });
+          var addBtn = reportEl.querySelector('[data-rep-add]');
+          if (addBtn) {
+            addBtn.addEventListener('click', function () {
+              var chk = validateReportAdd();
+              if (chk.error) {
+                addStatus = { ok: false, text: chk.error };
+                vibrate('error');
+                render();
+                return;
+              }
+              if (!reportData) {
+                // 集計がまだ無い場合は、先に集計を読んで締め済みでないことを確かめてから送る
+                reportAddPending = chk.payload;
+                callReportRelay('get');
+              } else if (reportData.closed) {
+                addStatus = { ok: false, text: '締め済みのため追加できませんでした' };
+                vibrate('error');
+                render();
+              } else {
+                callReportAdd(chk.payload);
+              }
             });
           }
           var btns = reportEl.querySelectorAll('[data-rep-act]');
@@ -3274,6 +4405,31 @@
               }
             });
           });
+          // 搭載カード: 作業の種類チップ (搭載 / 台車移動・ワーク移動)
+          var kindChips = cardsEl.querySelectorAll('[data-lkind]');
+          Array.prototype.forEach.call(kindChips, function (chip) {
+            chip.addEventListener('click', function () {
+              loadKind = chip.getAttribute('data-lkind') === 'move' ? 'move' : 'load';
+              render();
+            });
+          });
+          // 搭載カード: 台車移動・ワーク移動の開始・完了・取消 (自由記録として送る)。
+          // 開始のワーク解決は通常の開始ボタンと同じ (候補チップ優先、無ければ手入力)。
+          var mBtns = cardsEl.querySelectorAll('[data-m-act]');
+          Array.prototype.forEach.call(mBtns, function (btn) {
+            btn.addEventListener('click', function () {
+              var mAct = btn.getAttribute('data-m-act');
+              if (mAct === 'start') {
+                var mSel = selections['load'];
+                var mMan = manual['load'] || {};
+                var mWork = (mSel && mSel.source === 'cand') ? mSel :
+                  (mMan.model && mMan.kiban) ? { model: mMan.model + (mMan.gata || ''), kubun: mMan.kubun || '―', kiban: mMan.kiban } : null;
+                if (mWork) callLoadMoveRelay('start', mWork);
+              } else {
+                callLoadMoveRelay(mAct, loadMove);
+              }
+            });
+          });
           // candidate chips
           var chips = cardsEl.querySelectorAll('[data-cand]');
           Array.prototype.forEach.call(chips, function (chip) {
@@ -3345,7 +4501,10 @@
           });
         }
 
-        document.getElementById('refreshBtn').addEventListener('click', loadSheet);
+        document.getElementById('refreshBtn').addEventListener('click', function () {
+          loadSheet();
+          loadBringTabs();
+        });
 
         // 音声入力の確認モーダル: 送信 / 候補から選ぶ・直す / やめる
         document.getElementById('voiceSendBtn').addEventListener('click', confirmVoiceSend);
@@ -3360,7 +4519,11 @@
 
         render();
         loadSheet();
-        setInterval(loadSheet, 45000);
+        loadBringTabs();
+        setInterval(function () {
+          loadSheet();
+          loadBringTabs();
+        }, 45000);
         // tick every 30s: expire undo buttons and refresh elapsed/progress display
         setInterval(function () { if (sheetRows) render(); }, 30000);
       })();
