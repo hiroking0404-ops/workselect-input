@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="dark" />
     <link rel="icon" href="data:," />
-    <title>ワークセレクト入力</title>
+    <title>ワクミル入力</title>
     <style>
       :root {
         --bg: #0d1218;
@@ -79,6 +79,49 @@
       .notice.warn { background: #3a2d16; border: 1px solid #8a6420; color: #ffe1ae; }
       .notice[hidden] { display: none; }
 
+      /* ===== v27: リーダーからの連絡 (帯) / リーダー宛の伝言・リーダーへ連絡 ===== */
+      .note-band {
+        margin-top: 12px; border-radius: var(--radius); padding: 14px 16px;
+        background: #2b2410; border: 1px solid #8a6420; color: #ffe9bd;
+      }
+      .note-band-title { font-size: 15px; font-weight: 900; letter-spacing: .04em; }
+      .note-item {
+        display: flex; gap: 10px; align-items: flex-start;
+        padding: 9px 0 2px; margin-top: 9px; border-top: 1px solid rgba(255,225,174,.25);
+      }
+      .note-time { flex: none; font-size: 14px; font-weight: 800; color: #ffd98a; white-space: nowrap; padding-top: 3px; }
+      .note-text { flex: 1; min-width: 0; font-size: 17px; font-weight: 700; line-height: 1.5; white-space: pre-wrap; word-break: break-word; }
+      .note-empty { font-size: 15px; font-weight: 700; color: #e8cf9a; margin-top: 6px; }
+      .note-del {
+        flex: none; min-height: 44px; padding: 6px 12px; border-radius: 8px;
+        background: var(--bg-soft); border: 1px solid var(--red-edge); color: #ff9d96;
+        font-size: 14px; font-weight: 800;
+      }
+      .note-form { display: flex; gap: 8px; margin-top: 12px; }
+      .note-form input {
+        flex: 1; min-width: 0; min-height: 52px; background: var(--field);
+        border: 1px solid var(--card-edge); border-radius: 10px;
+        font-size: 17px; font-weight: 700; padding: 8px 12px; color: var(--ink);
+        -webkit-appearance: none; appearance: none;
+      }
+      .note-send {
+        flex: none; min-height: 52px; padding: 8px 18px; border-radius: 10px;
+        background: var(--bg-soft); border: 1px solid var(--card-edge); color: var(--ink);
+        font-size: 16px; font-weight: 800;
+      }
+      .note-count { font-size: 12px; color: var(--ink-dim); text-align: right; margin-top: 4px; }
+      .note-band .note-count { color: #c9ab6d; }
+      .lead-item {
+        display: flex; gap: 10px; align-items: flex-start;
+        padding: 9px 0 2px; margin-top: 9px; border-top: 1px solid var(--card-edge);
+      }
+      .lead-from { flex: none; font-size: 14px; font-weight: 800; color: var(--amber); white-space: nowrap; padding-top: 3px; }
+      .lead-done-btn {
+        flex: none; min-height: 44px; padding: 6px 12px; border-radius: 8px;
+        background: var(--bg-soft); border: 1px solid var(--green-dark); color: #b9f4d2;
+        font-size: 14px; font-weight: 800;
+      }
+
       #toast {
         margin-top: 12px; border-radius: var(--radius); padding: 14px 16px;
         font-size: 18px; font-weight: 800; line-height: 1.4;
@@ -148,6 +191,27 @@
       .work-line .dim { color: var(--ink-faint); font-size: 19px; font-weight: 700; }
       .meta-line { font-size: 16px; color: var(--ink-dim); margin-top: 6px; line-height: 1.6; }
       .meta-line strong { color: var(--ink); font-weight: 800; }
+      .worker-badge {
+        display: inline-block; margin-top: 8px; font-size: 15px; font-weight: 800;
+        color: var(--ink-dim); background: #232f3f; border: 1px solid #31435c;
+        border-radius: 999px; padding: 4px 12px; white-space: nowrap;
+      }
+      .worker-badge.other { color: #ffe1ae; background: #3a2d16; border-color: var(--amber); }
+      /* 改造カード: 開いているワークの一覧 (1台ごと) */
+      .mod-item { border-top: 1px solid #31435c; margin-top: 12px; padding-top: 6px; }
+      .mod-item .work-line { margin-top: 6px; }
+      .mod-item .btn { margin-top: 10px; }
+      /* 塗装ブースカード内: 次ワーク設定欄 (K10のみ・コンパクトな小節) */
+      .preset-inline { border-top: 1px solid #31435c; margin-top: 16px; padding-top: 2px; }
+      .preset-inline .cand-label { margin-top: 10px; }
+      /* 塗料交換カード: 交換中の大きな状態表示 */
+      .refill-now {
+        margin-top: 12px; padding: 14px 16px; border-radius: 14px;
+        background: rgba(var(--stage-rgb), .20); border: 2px solid rgba(var(--stage-rgb), .85);
+        font-size: 26px; font-weight: 800; letter-spacing: .02em; line-height: 1.3;
+        display: flex; align-items: center; gap: 12px;
+      }
+      .refill-now .dot { width: 14px; height: 14px; border-radius: 50%; background: rgb(var(--stage-rgb)); flex: none; }
 
       /* ===== Meter: elapsed / remaining at a glance ===== */
       .meter-block { margin-top: 12px; }
@@ -173,11 +237,28 @@
       .meter-bar.warn i { background: var(--st-warn); }
       .meter-bar.over i { background: var(--st-over); }
       .meter-bar.stop i { background: var(--st-stop); }
+      /* ===== 乾燥炉 (自動工程): コンパクト表示 ===== */
+      .card.auto-card { padding: 12px 16px; }
+      .work-line.compact { font-size: 22px; margin-top: 8px; }
+      .meter-slim { margin-top: 8px; }
+      .meter-slim .ms-facts { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; font-size: 15px; font-weight: 700; color: var(--ink-dim); }
+      .meter-slim .ms-facts strong { color: var(--ink); font-size: 17px; font-weight: 900; font-variant-numeric: tabular-nums; }
+      .meter-slim .ms-remain { font-size: 17px; font-weight: 900; font-variant-numeric: tabular-nums; color: #7fe6ab; }
+      .meter-slim.warn .ms-remain { color: var(--st-warn); }
+      .meter-slim.over .ms-remain, .meter-slim.stop .ms-remain { color: #ff9d96; }
+      .meter-bar.slim { height: 6px; margin-top: 6px; }
+      .auto-line { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 10px; }
+      .auto-line-text { font-size: 16px; font-weight: 700; color: var(--ink-dim); }
+      .auto-toggle { margin: 0; min-height: 44px; flex: none; }
       .auto-note {
         margin-top: 12px; font-size: 16px; font-weight: 700; line-height: 1.5;
         background: #3a2d16; border: 1px solid #8a6420; color: #ffe1ae;
         border-radius: 10px; padding: 12px;
       }
+      /* ===== ショット (自動工程): 表示専用の細い帯 ===== */
+      .card.shot-band { padding: 10px 16px; margin-top: 10px; }
+      .card.shot-band .stage-name { font-size: 20px; }
+      .card.shot-band .work-line.compact { margin-top: 6px; }
 
       /* ===== Buttons: one big primary action; secondaries stacked below, never side by side ===== */
       /* 押下フィードバック: 沈み込み + 明るさ変化で「押せた」を即座に返す。
@@ -468,6 +549,32 @@
       }
       .report-unconfirmed-title { font-size: 16px; font-weight: 900; }
       .report-unconfirmed ul { margin: 6px 0 0; padding-left: 20px; font-size: 15px; line-height: 1.65; }
+      /* ===== 今日の日報: 確認リスト (v24) ===== */
+      .report-checks {
+        margin-top: 14px; background: #2c2410; border: 1px solid #8a6420; color: #ffe1ae;
+        border-radius: 10px; padding: 12px 14px;
+      }
+      .report-checks-title { font-size: 16px; font-weight: 900; }
+      .report-check-item { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
+      .report-check-text { flex: 1; min-width: 0; font-size: 15px; line-height: 1.55; }
+      .report-check-add {
+        flex: none; min-height: 44px; padding: 6px 16px;
+        background: var(--amber); color: #1d1503; border: none; border-radius: 10px;
+        font-size: 15px; font-weight: 900;
+        -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+      }
+      .report-check-add:active { filter: brightness(1.15); }
+      .report-checks-ok { margin-top: 8px; font-size: 15px; font-weight: 700; color: #b9f4d2; }
+      /* v26: 確認リストの「目安」(前後工程の記録からの参考) */
+      .report-check-ref { font-size: 13px; font-weight: 700; opacity: .85; margin-top: 3px; line-height: 1.5; }
+      /* ===== 共同作業者 (v26) ===== */
+      .co-toggle {
+        width: 100%; min-height: 48px; margin-top: 8px; padding: 8px 12px;
+        background: var(--chip); border: 2px dashed var(--card-edge); border-radius: 10px;
+        font-size: 16px; font-weight: 800; color: var(--ink-dim); text-align: center;
+        -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+      }
+      .co-toggle.has { color: var(--ink); border-style: solid; border-color: rgba(var(--stage-rgb), .85); }
       .report-closed { margin-top: 12px; font-size: 16px; font-weight: 800; color: #7fe6ab; }
       .report-error {
         margin-top: 12px; border-radius: 10px; padding: 12px 14px;
@@ -602,6 +709,32 @@
         color: var(--ink-dim); font-size: 16px; font-weight: 700; white-space: nowrap;
       }
       .yard-del:active { transform: scale(.97); filter: brightness(1.2); }
+      /* ストックヤード区画図: 正方形を十字に4分割し、配置そのものを入力欄にする (上が南・下が北) */
+      .yard-map { margin-top: 8px; }
+      .yard-dir { text-align: center; font-size: 16px; font-weight: 900; color: var(--ink-dim); letter-spacing: .5em; text-indent: .5em; padding: 3px 0; }
+      .yard-grid {
+        display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr;
+        aspect-ratio: 1 / 1; border: 2px solid var(--card-edge); border-radius: 12px; overflow: hidden;
+        background: var(--field);
+      }
+      .yard-cell {
+        display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+        padding: 10px 8px; margin: 0; text-align: center; min-width: 0;
+        font-family: inherit; color: var(--ink); background: transparent; border: 0;
+        -webkit-tap-highlight-color: transparent;
+      }
+      .yard-cell:nth-child(odd) { border-right: 2px solid var(--card-edge); }
+      .yard-cell:nth-child(-n+2) { border-bottom: 2px solid var(--card-edge); }
+      .yard-cell .yard-cell-zone { font-size: 32px; font-weight: 900; line-height: 1.1; }
+      .yard-cell .yard-cell-work { font-size: 17px; font-weight: 800; line-height: 1.35; word-break: break-all; }
+      .yard-cell .yard-cell-state { font-size: 14px; font-weight: 700; color: var(--ink-dim); }
+      button.yard-cell.free { cursor: pointer; }
+      button.yard-cell.free .yard-cell-zone { color: var(--ink-faint); }
+      button.yard-cell.free:active { transform: scale(.98); filter: brightness(1.35); }
+      button.yard-cell.free.is-sending { opacity: .55; }
+      button.yard-cell.free.is-success { background: #123626; }
+      .yard-cell.used { background: #3a2d16; }
+      .yard-cell.used .yard-cell-zone { color: var(--amber); }
       .zone-pick {
         margin-top: 10px; background: var(--bg-soft);
         border: 1px solid var(--card-edge); border-radius: 12px; padding: 12px;
@@ -680,7 +813,7 @@
     <div class="wrap">
       <header class="top">
         <div class="top-row">
-          <h1>ワークセレクト入力</h1>
+          <h1>ワクミル入力</h1>
           <div class="worker" id="workerLabel">作業者：―</div>
         </div>
         <div class="top-meta">
@@ -695,40 +828,27 @@
       <div class="notice warn" id="loadError" hidden></div>
       <div id="toast" role="status" aria-live="polite" hidden></div>
 
+      <div id="noteArea"></div>
+
+      <div id="queueArea"></div>
+
       <main id="cards">
         <p class="loading" id="loadingMsg">現在状況を読み込んでいます…</p>
       </main>
 
       <div id="refillArea"></div>
 
-      <div id="queueArea"></div>
-
       <div id="bringArea"></div>
 
       <div id="freeArea"></div>
 
-      <div id="presetArea"></div>
-
       <div id="reportArea"></div>
+
+      <div id="leadArea"></div>
 
     </div>
 
     <div id="printArea" class="print-area" aria-hidden="true"></div>
-
-    <!-- 音声入力の確認モーダル (フェーズ1試作): 自動送信はせず、必ずここで確認してから送る -->
-    <div id="voiceModal" class="voice-modal" hidden>
-      <div class="voice-panel" role="dialog" aria-modal="true" aria-label="音声入力の確認">
-        <div class="voice-title">音声入力の確認</div>
-        <div class="voice-heard" id="voiceHeard"></div>
-        <div id="voiceResult"></div>
-        <div id="voiceEdit" hidden></div>
-        <div class="voice-actions">
-          <button type="button" class="btn btn-resume" id="voiceSendBtn">送信する</button>
-          <button type="button" class="btn btn-sub btn-fix" id="voiceEditBtn">候補から選ぶ／直す</button>
-          <button type="button" class="btn btn-sub btn-voice-cancel" id="voiceCancelBtn">やめる</button>
-        </div>
-      </div>
-    </div>
 
     <script>
       (function () {
@@ -765,6 +885,16 @@
         // 塗料交換: 現在状況シート15行目 (rows index 14)。ワークを持たない工程で、
         // 他の工程と同じ形式で状態・開始時刻・作業者が入る (中継の工程コード st=refill)。
         var REFILL = { code: 'refill', name: '塗料交換', frame: '', row: 14, pred: null, stdDefault: null, color: '#b06ee8', rgb: '176,110,232', icon: 'spray' };
+
+        // 共同作業者の候補 (K1〜K15)。開始フォームの小さい欄で自分以外を
+        // チップ表示するときに使う。表示はコード＋短い名前 (名字)。
+        var WORKER_LIST = [
+          { code: 'K1', name: '藤沼' }, { code: 'K2', name: '三浦' }, { code: 'K3', name: '奥田' },
+          { code: 'K4', name: '西川' }, { code: 'K5', name: '岡崎' }, { code: 'K6', name: '松崎' },
+          { code: 'K7', name: '木村' }, { code: 'K8', name: '清野' }, { code: 'K9', name: '齋藤' },
+          { code: 'K10', name: '皆川' }, { code: 'K11', name: '一色' }, { code: 'K12', name: '山田' },
+          { code: 'K13', name: '関' }, { code: 'K14', name: '車田' }, { code: 'K15', name: '石崎' }
+        ];
 
         /* Original per-stage motifs (inline SVG, drawn for this page):
            tape   = masking-tape roll with a peeling strip (マスキング / 塗装マスキング)
@@ -838,14 +968,17 @@
 
         var sheetRows = null;        // raw gviz rows
         var selections = {};         // code -> {model,kubun,kiban,source}
+        var coWorkers = {};          // code -> [作業者コード] 共同作業者の選択 (開始時に w2 として送る。開始成功でクリア)
+        var coOpen = {};             // code -> true: 共同作業者の一覧チップを開いている間だけ true
         var manual = {};             // code -> {model,gata,kubun,kiban}
         var manual2 = {};            // code -> {gata,kubun,kiban} 手入力の2台目 (HMセット用)
+        var autoFormOpen = {};       // code -> true: 自動工程 (乾燥炉) カードで手入力フォームを開いている間だけ true
         var activeUnit2 = {};        // code -> {model,kubun,kiban} 作業中セットの2台目 (開始〜取消の全送信に model2 として同梱する)
         var loadKind = 'load';       // 搭載カード: 作業の種類 ('load'=搭載 / 'move'=台車移動・ワーク移動)
         var loadMove = null;         // 搭載カード: 台車移動・ワーク移動で記録中のワーク {model,kubun,kiban,start} (完了・取消まで保持)
-        var presetSel = null;        // booth preset card: candidate selection
-        var presetManual = { model: '', gata: '', kubun: '―', kiban: '' }; // booth preset card: manual input
-        var presetManual2 = { gata: '', kubun: 'R', kiban: '' }; // booth preset card: 手入力の2台目 (HMセット用)
+        var presetSel = null;        // ブース次ワーク設定欄: candidate selection
+        var presetManual = { model: '', gata: '', kubun: '―', kiban: '' }; // ブース次ワーク設定欄: manual input
+        var presetManual2 = { gata: '', kubun: 'R', kiban: '' }; // ブース次ワーク設定欄: 手入力の2台目 (HMセット用)
         var presetSetUnit2 = null;   // 設定済みセットの2台目 (開始時に model2 として同梱して送る)
         var reportData = null;       // 今日の日報: 中継から取得した集計 (未取得は null)
         var reportPdfUrl = null;     // 今日の日報: 中継が生成したPDFのURL (未生成は null)
@@ -878,14 +1011,19 @@
         var queueManual = { model: '', gata: '', kubun: '―', kiban: '' }; // 事前登録: 手入力
         var bringReq = null;         // 持ってきてほしい: 今日の依頼 (null=読み込み中 / 'missing'=タブなし / 配列)
         var bringYard = null;        // 持ってきてほしい: ストックヤードで待っているワーク (同上)
-        var bringForm = { chip: '', modelText: '', kubun: '―', kiban: '', time: '', memo: '' }; // 持ってきてほしい: 登録フォームの入力値
+        var bringForm = { model: '', gata: '', kubun: '―', kiban: '', time: '', memo: '' }; // 持ってきてほしい: 登録フォームの入力値 (工程カードの手入力と同じ形: 機種+型式+区分+機番)
         var bringEditKey = null;     // 持ってきてほしい: 時刻変更のロールを開いている行のキー
         var bringEditTime = '';      // 持ってきてほしい: 時刻変更で選択中の時刻
         var bringDonePickKey = null; // 持ってきてほしい: 「持ってきた」で区画を選んでいる行のキー
         var bringDoneZone = {};      // 持ってきてほしい: 行キー -> 選んだ区画 ('①'〜'④' / '直載せ' / ''=未選択)
-        var bringYardZone = '';      // 持ってきてほしい: ヤードへ直接追加で選んだ区画 ('①'〜'④' / ''=未選択)
         var freeProcErrorTimer = null;
         var lastOp = {};             // code -> timestamp(ms) of last successful op
+        var modWorks = null;         // 改造: 中継リストで取得した「開いているワーク」(null=未取得 / 配列)
+        var modLastWork = null;      // 改造: 直前の操作のワーク (取り消しをそのワークに対して送るため)
+        var notes = null;            // v27: リーダーからの連絡 (null=未取得 / 配列)。中継 st=note から取る
+        var leadMsgs = null;         // v27: リーダー宛の伝言 (K8のページだけ取得。null=未取得 / 配列)
+        var noteText = '';           // v27: 連絡の投稿欄に入力中の文字 (K8のみ)
+        var leadText = '';           // v27: 「リーダーへ連絡」欄に入力中の文字
         var sending = {};            // code -> bool
         var pendingAct = {};         // code -> 送信中の act (押したボタンだけを送信中表示にする)
         var successState = {};       // code -> {act, expires} 成功表示中のボタン
@@ -895,10 +1033,11 @@
 
         var cardsEl = document.getElementById('cards');
         var refillEl = document.getElementById('refillArea');
+        var noteEl = document.getElementById('noteArea');
+        var leadEl = document.getElementById('leadArea');
         var queueEl = document.getElementById('queueArea');
         var bringEl = document.getElementById('bringArea');
         var freeEl = document.getElementById('freeArea');
-        var presetEl = document.getElementById('presetArea');
         var reportEl = document.getElementById('reportArea');
         var printEl = document.getElementById('printArea');
         var toastEl = document.getElementById('toast');
@@ -1005,6 +1144,8 @@
             delete successState[key];
             delete successTimers[key];
             loadSheet();
+            // 改造の操作が成功したら、開いているワークの一覧も取り直す
+            if (key === 'mod' || (typeof key === 'string' && key.indexOf('mod:') === 0)) loadModWorks();
             render();
           }, 1750);
         }
@@ -1063,6 +1204,7 @@
           var hasWork = !!(r.model || r.kiban);
           if (r.status.indexOf('中断') >= 0) return 'interrupted';
           if (r.status.indexOf('修正') >= 0) return 'fixing';
+          if (r.status.indexOf('移動待ち') >= 0) return 'premove';
           if (r.status.indexOf('設定済み') >= 0) return 'preset';
           if (r.status.indexOf('完了') >= 0 || r.status.indexOf('終了') >= 0) return hasWork || r.status ? 'done' : 'empty';
           if (hasWork) return 'working';
@@ -1244,11 +1386,233 @@
           document.body.appendChild(script);
         }
 
+        // 改造の「開いているワーク」一覧を中継 (st=mod&act=list) から取る。
+        // ボード行は代表1台しか出ないため、複数台の表示はこのリストが正になる。
+        // 取得に失敗したときは前回のリストを保持する (空にはしない)。
+        function loadModWorks() {
+          if (!canWrite) { modWorks = []; return; }
+          var qs = new URLSearchParams();
+          qs.set('key', KEY);
+          qs.set('w', WORKER);
+          qs.set('st', 'mod');
+          qs.set('act', 'list');
+          jsonp(RELAY + (RELAY.indexOf('?') >= 0 ? '&' : '?') + qs.toString(), 20000,
+            function (resp) {
+              if (resp && resp.ok && Object.prototype.toString.call(resp.works) === '[object Array]') {
+                modWorks = resp.works;
+                render();
+              }
+            },
+            function () { /* 失敗時は前回のリストを保持する */ });
+        }
+
+        /* ---------- v27: 連絡 (リーダー→全員) / 伝言 (作業者→リーダー) ---------- */
+        // 連絡・リーダー宛はメインシートだけのタブなので、表示用シートの gviz では
+        // 読めない。中継 (st=note / st=lead) の JSONP で取る (loadModWorks と同じ流儀)。
+        // 取得に失敗したときは前回のリストを保持する (空にはしない)。
+        function loadNotes() {
+          if (!canWrite) { notes = []; return; }
+          var qs = new URLSearchParams();
+          qs.set('key', KEY);
+          qs.set('w', WORKER);
+          qs.set('st', 'note');
+          qs.set('act', 'list');
+          jsonp(RELAY + (RELAY.indexOf('?') >= 0 ? '&' : '?') + qs.toString(), 20000,
+            function (resp) {
+              if (resp && resp.ok && Object.prototype.toString.call(resp.notes) === '[object Array]') {
+                notes = resp.notes;
+                render();
+              }
+            },
+            function () { /* 失敗時は前回のリストを保持する */ });
+        }
+
+        // リーダー宛の伝言リストは K8 のページでだけ取る (中継側でも K8 以外はエラー)。
+        function loadLeadMsgs() {
+          if (!canWrite || WORKER !== 'K8') { leadMsgs = []; return; }
+          var qs = new URLSearchParams();
+          qs.set('key', KEY);
+          qs.set('w', WORKER);
+          qs.set('st', 'lead');
+          qs.set('act', 'list');
+          jsonp(RELAY + (RELAY.indexOf('?') >= 0 ? '&' : '?') + qs.toString(), 20000,
+            function (resp) {
+              if (resp && resp.ok && Object.prototype.toString.call(resp.msgs) === '[object Array]') {
+                leadMsgs = resp.msgs;
+                render();
+              }
+            },
+            function () { /* 失敗時は前回のリストを保持する */ });
+        }
+
+        // 連絡・伝言の送信系 (投稿・削除・伝言送信・対応済み) の中継呼び出し。
+        // 成功したら中継が返した最新リストで表示を差し替える (add/del/list 系)。
+        // sendKeyName は送信中表示のキー ('note' / 'lead')。
+        function callNoteRelay(st, act, extra, sendKeyName, okToast, onOk) {
+          if (!canWrite || isBusyKey(sendKeyName)) return;
+          sending[sendKeyName] = true;
+          pendingAct[sendKeyName] = act;
+          render();
+          var qs = new URLSearchParams();
+          qs.set('key', KEY);
+          qs.set('w', WORKER);
+          qs.set('st', st);
+          qs.set('act', act);
+          if (extra) {
+            Object.keys(extra).forEach(function (k) { qs.set(k, extra[k]); });
+          }
+          jsonp(RELAY + (RELAY.indexOf('?') >= 0 ? '&' : '?') + qs.toString(), 20000,
+            function (resp) {
+              sending[sendKeyName] = false;
+              delete pendingAct[sendKeyName];
+              if (resp && resp.ok) {
+                if (Object.prototype.toString.call(resp.notes) === '[object Array]') notes = resp.notes;
+                if (Object.prototype.toString.call(resp.msgs) === '[object Array]') leadMsgs = resp.msgs;
+                if (onOk) onOk(resp);
+                vibrate('success');
+                if (okToast) showToast(okToast, false);
+                render();
+              } else {
+                vibrate('error');
+                showToast('送信できませんでした。もう一度押してください。', true);
+                render();
+              }
+            },
+            function () {
+              sending[sendKeyName] = false;
+              delete pendingAct[sendKeyName];
+              vibrate('error');
+              showToast('中継へ届きませんでした。通信状態を確認してもう一度押してください。', true);
+              render();
+            });
+        }
+
+        function isLeaderPage() { return WORKER === 'K8'; }
+
+        // ページ最上部の「リーダーからの連絡」帯。連絡が無い一般作業者のページでは
+        // 帯自体を出さない。K8 のページでは投稿フォームと削除ボタンを付けるため、
+        // 連絡が無くても帯 (「連絡はありません」+ フォーム) を出す。
+        function renderNoteBand() {
+          var leader = isLeaderPage();
+          var has = Object.prototype.toString.call(notes) === '[object Array]' && notes.length > 0;
+          if (!has && !leader) return '';
+          var dis = !canWrite ? ' disabled' : '';
+          var busyDis = isBusyKey('note') ? ' disabled' : '';
+          var h = '<div class="note-band">';
+          h += '<div class="note-band-title">リーダーからの連絡</div>';
+          if (has) {
+            notes.forEach(function (n) {
+              h += '<div class="note-item"><span class="note-time">' + esc(n.time || n.hhmm || '') + '</span>' +
+                '<span class="note-text">' + esc(n.text || '') + '</span>';
+              if (leader) {
+                h += '<button type="button" class="note-del" data-note-del="' + esc(String(n.id)) + '"' + (dis || busyDis) + '>削除</button>';
+              }
+              h += '</div>';
+            });
+          } else {
+            h += '<div class="note-empty">連絡はありません</div>';
+          }
+          if (leader) {
+            h += '<div class="note-form"><input id="note-text" type="text" maxlength="200" autocomplete="off" placeholder="全員への連絡を入力（200字まで）" aria-label="全員への連絡" value="' + esc(noteText) + '"' + dis + '>' +
+              '<button type="button" class="note-send" id="note-send"' + (dis || busyDis) + '>投稿</button></div>';
+            h += '<div class="note-count">' + noteText.length + ' / 200字</div>';
+          }
+          h += '</div>';
+          return h;
+        }
+
+        function bindNoteEvents() {
+          if (!noteEl) return;
+          var input = document.getElementById('note-text');
+          if (input) {
+            input.addEventListener('input', function () {
+              noteText = input.value;
+              var cnt = noteEl.querySelector('.note-count');
+              if (cnt) cnt.textContent = noteText.length + ' / 200字';
+            });
+          }
+          var sendBtn = document.getElementById('note-send');
+          if (sendBtn) {
+            sendBtn.addEventListener('click', function () {
+              var text = (input ? input.value : noteText).trim();
+              if (!text) { showToast('連絡の内容を入力してください。', true); return; }
+              callNoteRelay('note', 'add', { text: text.slice(0, 200) }, 'note', '✓ 連絡を投稿しました', function () { noteText = ''; });
+            });
+          }
+          Array.prototype.forEach.call(noteEl.querySelectorAll('[data-note-del]'), function (btn) {
+            btn.addEventListener('click', function () {
+              callNoteRelay('note', 'del', { id: btn.getAttribute('data-note-del') }, 'note', '✓ 連絡を削除しました', null);
+            });
+          });
+        }
+
+        // ページ下部: K8 には「リーダー宛の連絡」欄 (伝言一覧 + 対応済みボタン)、
+        // 全員に「リーダーへ連絡」フォームを出す。他の作業者のページには伝言一覧は出ない。
+        function renderLeadArea() {
+          var leader = isLeaderPage();
+          var dis = !canWrite ? ' disabled' : '';
+          var h = '';
+          if (leader) {
+            h += '<section class="card">';
+            h += '<div class="card-head"><span class="stage-name">リーダー宛の連絡</span>';
+            if (Object.prototype.toString.call(leadMsgs) === '[object Array]') {
+              h += '<span class="status-pill empty">' + leadMsgs.length + '件</span>';
+            }
+            h += '</div>';
+            if (Object.prototype.toString.call(leadMsgs) === '[object Array]' && leadMsgs.length > 0) {
+              leadMsgs.forEach(function (m) {
+                h += '<div class="lead-item"><span class="lead-from">' + esc(m.from || '') + ' ' + esc(m.hhmm || '') + '</span>' +
+                  '<span class="note-text">' + esc(m.text || '') + '</span>' +
+                  '<button type="button" class="lead-done-btn" data-lead-done="' + esc(String(m.id)) + '"' + (dis || (isBusyKey('lead') ? ' disabled' : '')) + '>対応済み</button></div>';
+              });
+            } else {
+              h += '<div class="free-note">伝言はありません。</div>';
+            }
+            h += '</section>';
+          }
+          h += '<section class="card">';
+          h += '<div class="card-head"><span class="stage-name">リーダーへ連絡</span></div>';
+          h += '<div class="free-note">リーダー（清野さん）へ伝えたいことを送れます。送った内容はリーダーだけが見ます。</div>';
+          h += '<div class="note-form"><input id="lead-text" type="text" maxlength="200" autocomplete="off" placeholder="リーダーへの伝言を入力（200字まで）" aria-label="リーダーへの伝言" value="' + esc(leadText) + '"' + dis + '>' +
+            '<button type="button" class="note-send" id="lead-send"' + (dis || (isBusyKey('lead') ? ' disabled' : '')) + '>送る</button></div>';
+          h += '<div class="note-count">' + leadText.length + ' / 200字</div>';
+          h += '</section>';
+          return h;
+        }
+
+        function bindLeadEvents() {
+          if (!leadEl) return;
+          var input = document.getElementById('lead-text');
+          if (input) {
+            input.addEventListener('input', function () {
+              leadText = input.value;
+              var cnt = leadEl.querySelector('.note-count');
+              if (cnt) cnt.textContent = leadText.length + ' / 200字';
+            });
+          }
+          var sendBtn = document.getElementById('lead-send');
+          if (sendBtn) {
+            sendBtn.addEventListener('click', function () {
+              var text = (input ? input.value : leadText).trim();
+              if (!text) { showToast('伝言の内容を入力してください。', true); return; }
+              callNoteRelay('lead', 'send', { text: text.slice(0, 200) }, 'lead', 'リーダーへ送りました', function () { leadText = ''; });
+            });
+          }
+          Array.prototype.forEach.call(leadEl.querySelectorAll('[data-lead-done]'), function (btn) {
+            btn.addEventListener('click', function () {
+              callNoteRelay('lead', 'done', { id: btn.getAttribute('data-lead-done') }, 'lead', '✓ 対応済みにしました', null);
+            });
+          });
+        }
+
         /* ---------- relay calls ---------- */
         // sendKey: sending-state key when it must differ from the stage code.
         // work2: セットの2台目。あれば同じ送信に model2/kubun2/kiban2 として同梱し、
         // 中継が同じ操作・同じ時刻で2台目の記録も追加する (ボードの行は1台目だけ)。
-        function callRelay(stage, act, work, sendKey, work2) {
+        // w2: 共同作業者 (v26)。開始のときだけカンマ区切りで同梱し、中継が同じ開始を
+        // 各共同作業者の記録にも足す。完了・中断等では送らない (中継が開始時の
+        // 相手をボタン記録から辿ってミラーするため)。
+        function callRelay(stage, act, work, sendKey, work2, w2) {
           var key = sendKey || stage.code;
           if (!canWrite || isBusyKey(key)) return;
           sending[key] = true;
@@ -1269,6 +1633,8 @@
             qs.set('kubun2', work2.kubun || '');
             qs.set('kiban2', work2.kiban || '');
           }
+          var sentW2 = (act === 'start' && w2) ? String(w2) : '';
+          if (sentW2) qs.set('w2', sentW2);
           jsonp(RELAY + (RELAY.indexOf('?') >= 0 ? '&' : '?') + qs.toString(), 20000,
             function (resp) {
               sending[key] = false;
@@ -1280,11 +1646,18 @@
                   if (act === 'undo') delete lastOp[stage.code];
                 }
                 if (act === 'start') delete selections[stage.code];
+                // 共同作業者は開始が記録できたら選択をクリアする (次の開始に持ち越さない)
+                if (sentW2) { coWorkers[stage.code] = []; coOpen[stage.code] = false; }
                 if (act === 'preset') { presetSel = null; presetManual = { model: '', gata: '', kubun: '―', kiban: '' }; presetManual2 = { gata: '', kubun: 'R', kiban: '' }; }
                 // 成功の手応え: 完了は強め、開始・その他は成功パターンで振動 + カードを緑に光らせる
                 if (act === 'done') vibrate('done'); else vibrate('success');
                 flashSuccess(stage.code);
-                showToast('✓ 記録しました ' + (resp.time || nowHHMM()), false);
+                // 塗料交換の終了だけは、重労働へのねぎらいのメッセージを出す
+                if (stage.code === 'refill' && act === 'done') {
+                  showToast('塗料交換お疲れ様でした', false);
+                } else {
+                  showToast('✓ 記録しました ' + (resp.time || nowHHMM()), false);
+                }
                 // 押したボタンを緑の「反映されました」表示にしてからシートを読み直す
                 // (即座に読み直すとボタンが差し替わって成功表示が見えないため)
                 beginSuccess(key, act);
@@ -1357,461 +1730,6 @@
             });
         }
 
-        /* ---------- 音声入力 (フェーズ1試作: マスキング / 搭載) ---------- */
-        // Web Speech API で単発認識し、解釈結果は必ず確認モーダルに出す。
-        // 送信はモーダルの「送信する」を押したときだけ、既存ボタンと同じ
-        // callRelay (同じパラメータ) で行う。取消は音声では受け付けない。
-        var voiceRec = null;             // 実行中の SpeechRecognition
-        var voiceListeningStage = null;  // 聞き取り中の工程コード
-        var voiceWatchdog = null;        // 聞き取りが固まった時に強制リセットするタイマー
-        var voiceStatus = {};            // code -> 音声ボタンの下に出すステータス文
-        var voiceCtx = null;             // 確認モーダルの解釈結果
-        var voiceEditOpen = false;       // モーダル内の「候補から選ぶ／直す」を開いているか
-        var VOICE_ACT_LABEL = { start: '開始', done: '完了', int: '中断（不具合）', res: '再開' };
-        var VOICE_NO_RESULT_MSG = '聞き取れませんでした。もう一度お試しください';
-
-        // 聞き取り状態を通常に戻す。onend / onerror / 手動停止 / ウォッチドッグの
-        // どこから呼ばれても必ずここを通し、ボタン表示と状態をリセットする。
-        function resetVoiceState() {
-          if (voiceWatchdog) { clearTimeout(voiceWatchdog); voiceWatchdog = null; }
-          voiceRec = null;
-          voiceListeningStage = null;
-        }
-
-        function setVoiceStatus(code, msg) {
-          if (msg) voiceStatus[code] = msg;
-          else delete voiceStatus[code];
-        }
-
-        // 聞き取り中にもう一度押された時: onend の到着を待たず、その場で
-        // 認識を止めて即座に通常状態へ戻す (固まったままにしない)。
-        function stopVoiceInput() {
-          var rec = voiceRec;
-          resetVoiceState();
-          if (rec) {
-            try { rec.abort(); } catch (e) {
-              try { rec.stop(); } catch (e2) { /* noop */ }
-            }
-          }
-          render();
-        }
-
-        function startVoiceInput(stage) {
-          var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-          if (!SR) {
-            vibrate('error');
-            showToast('このブラウザは音声認識に対応していません', true);
-            return;
-          }
-          if (!sheetRows) {
-            showToast('現在状況の読み込み中です。少し待ってからお試しください。', true);
-            return;
-          }
-          // 二重起動防止: 聞き取り中は start() を再実行しない
-          if (voiceRec || voiceListeningStage) return;
-          var rec;
-          try { rec = new SR(); } catch (e) {
-            vibrate('error');
-            setVoiceStatus(stage.code, 'マイクを開始できませんでした');
-            render();
-            return;
-          }
-          rec.lang = 'ja-JP';
-          rec.interimResults = false;
-          rec.continuous = false;
-          rec.maxAlternatives = 1;
-          var gotResult = false;
-          rec.onresult = function (ev) {
-            if (voiceRec !== rec) return;
-            gotResult = true;
-            var text = '';
-            try { text = (ev.results && ev.results[0] && ev.results[0][0]) ? (ev.results[0][0].transcript || '') : ''; } catch (e) { text = ''; }
-            resetVoiceState();
-            if (text) {
-              handleVoiceText(stage, text);
-            } else {
-              vibrate('error');
-              setVoiceStatus(stage.code, VOICE_NO_RESULT_MSG);
-            }
-            render();
-          };
-          rec.onerror = function (ev) {
-            if (voiceRec !== rec) return;
-            resetVoiceState();
-            render();
-            var err = ev && ev.error ? String(ev.error) : '';
-            if (err === 'aborted') return;
-            vibrate('error');
-            if (err === 'not-allowed' || err === 'service-not-allowed') {
-              showToast('マイクの使用が許可されていません。ブラウザの設定を確認してください。', true);
-            } else {
-              // no-speech / audio-capture 等、結果が得られなかった場合
-              setVoiceStatus(stage.code, VOICE_NO_RESULT_MSG);
-              render();
-            }
-          };
-          rec.onend = function () {
-            if (voiceRec !== rec) return;
-            var hadResult = gotResult;
-            resetVoiceState();
-            // 結果もエラーもなく終わった (音声なし等) 場合も通常状態に戻し、理由を出す
-            if (!hadResult) setVoiceStatus(stage.code, VOICE_NO_RESULT_MSG);
-            render();
-          };
-          voiceRec = rec;
-          voiceListeningStage = stage.code;
-          setVoiceStatus(stage.code, '');
-          try {
-            rec.start();
-          } catch (e) {
-            resetVoiceState();
-            vibrate('error');
-            setVoiceStatus(stage.code, 'マイクを開始できませんでした');
-            render();
-            return;
-          }
-          // ウォッチドッグ: 10秒たっても終了しない場合は自動で停止してリセットする
-          voiceWatchdog = setTimeout(function () {
-            if (voiceRec !== rec) return;
-            resetVoiceState();
-            try { rec.abort(); } catch (e) { /* noop */ }
-            vibrate('error');
-            setVoiceStatus(stage.code, VOICE_NO_RESULT_MSG);
-            render();
-          }, 10000);
-          vibrate('select');
-          render();
-        }
-
-        // 認識テキストの正規化: 全角英数字→半角、聞き間違い変換テーブル適用、漢数字→算用数字。
-        // 変換テーブルは設計書のフェーズ1仕様どおり (右が聞き間違い → 左が正)。
-        function normalizeVoiceText(raw) {
-          var t = String(raw || '');
-          t = t.replace(/[Ａ-Ｚａ-ｚ０-９]/g, function (c) {
-            return String.fromCharCode(c.charCodeAt(0) - 0xFEE0);
-          });
-          t = t.toUpperCase();
-          var table = [
-            ['ダブルエー', 'WA'], ['ダブルA', 'WA'],
-            ['えっちで', 'HD'],
-            ['バスキング', 'マスキング'],
-            ['倒壊', '搭載'], ['倒材', '搭載'], ['当菜', '搭載'], ['債務', '搭載'], ['東西', '搭載'],
-            ['中段', '中断'],
-            ['チーム', 'HM'], ['GM', 'HM'], ['FM', 'HM'], ['TD', 'HD']
-          ];
-          table.forEach(function (pair) {
-            t = t.split(pair[0]).join(pair[1]);
-          });
-          var kanji = { '〇': '0', '一': '1', '二': '2', '三': '3', '四': '4', '五': '5', '六': '6', '七': '7', '八': '8', '九': '9' };
-          t = t.replace(/[〇一二三四五六七八九]/g, function (c) { return kanji[c]; });
-          return t;
-        }
-
-        // 解釈: 工程・操作・機種 (英字+型式数字) ・区分・機番を抽出する。
-        // 工程は押したカードを既定とし、発話に工程名があればそちらを優先する。
-        function parseVoiceText(raw, defaultStage) {
-          var heard = String(raw || '');
-          var clean = normalizeVoiceText(heard).replace(/[\s。、．，,.!！?？・:：;；「」『』（）()【】〜~]/g, '');
-          var res = { stageCode: defaultStage.code, act: null, model: '', kubun: '', kiban: '', heard: heard, cancel: false };
-          if (/取消|取り消し/.test(clean)) { res.cancel = true; return res; }
-          if (clean.indexOf('マスキング') >= 0) res.stageCode = 'mask';
-          else if (clean.indexOf('搭載') >= 0) res.stageCode = 'load';
-          if (clean.indexOf('再開') >= 0) res.act = 'res';
-          else if (clean.indexOf('中断') >= 0) res.act = 'int';
-          else if (clean.indexOf('完了') >= 0 || clean.indexOf('終了') >= 0) res.act = 'done';
-          else if (clean.indexOf('開始') >= 0) res.act = 'start';
-          if (clean.indexOf('セット') >= 0) res.kubun = 'SET';
-          else if (clean.indexOf('フロント') >= 0) res.kubun = 'F';
-          else if (clean.indexOf('リア') >= 0) res.kubun = 'R';
-          var mm = /([A-Z]{2})(\d+)/.exec(clean);
-          if (mm) {
-            var digits = mm[2];
-            var rest = clean.slice(0, mm.index) + clean.slice(mm.index + mm[0].length);
-            var extra = /(\d+)/.exec(rest);
-            if (extra) {
-              res.model = mm[1] + digits;
-              res.kiban = extra[1];
-            } else if (digits.length >= 7) {
-              // 型式と機番が連結して聞き取れた場合は、末尾5桁を機番とみなす
-              res.model = mm[1] + digits.slice(0, digits.length - 5);
-              res.kiban = digits.slice(digits.length - 5);
-            } else {
-              res.model = mm[1] + digits;
-            }
-          } else {
-            var dm = /(\d{4,})/.exec(clean);
-            if (dm) res.kiban = dm[1];
-          }
-          return res;
-        }
-
-        // 照合対象: その工程の候補リスト + その工程で作業中のワーク
-        function voicePool(stage) {
-          var pool = [];
-          var seen = {};
-          function push(w, src) {
-            if (!w || (!w.model && !w.kiban)) return;
-            var key = (w.model || '') + '|' + (w.kubun || '') + '|' + (w.kiban || '');
-            if (seen[key]) return;
-            seen[key] = 1;
-            pool.push({ model: w.model || '', kubun: w.kubun || '―', kiban: w.kiban || '', src: src });
-          }
-          getCandidates(stage).forEach(function (c) { push(c, 'cand'); });
-          var r = parseRow(stage.row);
-          if (r) push({ model: r.model || '', kubun: r.kubun || '―', kiban: r.kiban || '' }, 'current');
-          return pool;
-        }
-
-        // 機種・区分・機番の類似度スコア
-        function voiceScore(cand, ext) {
-          var score = 0;
-          var cm = String(cand.model || '').toUpperCase();
-          var em = String(ext.model || '').toUpperCase();
-          if (em) {
-            if (cm === em) score += 50;
-            else if (cm && (cm.indexOf(em) === 0 || em.indexOf(cm) === 0)) score += 32;
-            else {
-              var cl = cm.replace(/[^A-Z]/g, ''), el = em.replace(/[^A-Z]/g, '');
-              var cd = cm.replace(/\D/g, ''), ed = em.replace(/\D/g, '');
-              if (cl && cl === el) score += 22;
-              if (cd && ed && cd === ed) score += 18;
-              else if (cd && ed && (cd.indexOf(ed) >= 0 || ed.indexOf(cd) >= 0)) score += 8;
-            }
-          }
-          var ck = String(cand.kiban || '');
-          var ek = String(ext.kiban || '');
-          var eDigits = String(ext.model || '').replace(/\D/g, '') + ek;
-          if (ck && eDigits) {
-            if (ek && ck === ek) score += 40;
-            else if (ck.length >= 4 && eDigits.slice(-ck.length) === ck) score += 34;
-            else if (ek && (ck.indexOf(ek) >= 0 || ek.indexOf(ck) >= 0)) score += 22;
-            else if (ek && ck.length >= 3 && ek.length >= 3 &&
-              (ck.slice(-3) === ek.slice(-3) || ck.slice(0, 3) === ek.slice(0, 3))) score += 10;
-          }
-          if (ext.kubun) {
-            if (ext.kubun === 'SET') {
-              if (cand.kubun === 'F' || cand.kubun === 'R') score += 6;
-            } else if (cand.kubun === ext.kubun) score += 10;
-          }
-          return score;
-        }
-
-        function matchVoiceWork(stage, ext) {
-          var scored = voicePool(stage).map(function (w) {
-            return { w: w, score: voiceScore(w, ext) };
-          });
-          scored.sort(function (a, b) { return b.score - a.score; });
-          return scored;
-        }
-
-        function handleVoiceText(defaultStage, rawText) {
-          var res = parseVoiceText(rawText, defaultStage);
-          if (res.cancel) {
-            // 取消は音声では受け付けない (ボタン限定)
-            vibrate('error');
-            showToast('取消は音声では受け付けていません。ボタンから操作してください。', true);
-            return;
-          }
-          var stage = stageByCode(res.stageCode) || defaultStage;
-          if (!res.act) {
-            // 操作の言葉が無ければ、その工程の状態から推定する (モーダルで直せる)
-            var st = stageState(parseRow(stage.row));
-            res.act = st === 'working' ? 'done' : (st === 'interrupted' || st === 'fixing') ? 'res' : 'start';
-          }
-          var scored = matchVoiceWork(stage, res);
-          var model = res.model, kubun = res.kubun, kiban = res.kiban;
-          var ambiguous = false;
-          var row = parseRow(stage.row);
-          var rowWork = (row && (row.model || row.kiban))
-            ? { model: row.model || '', kubun: row.kubun || '―', kiban: row.kiban || '' } : null;
-          if ((res.act === 'done' || res.act === 'int' || res.act === 'res') && rowWork) {
-            // 完了・中断・再開は、既存ボタンと同じくその工程で作業中のワークが対象
-            model = rowWork.model; kubun = rowWork.kubun; kiban = rowWork.kiban;
-          } else if (scored.length && scored[0].score >= 30) {
-            model = scored[0].w.model;
-            kiban = scored[0].w.kiban;
-            if (!kubun) kubun = scored[0].w.kubun;
-            if (scored.length > 1 && scored[1].score >= 25 && (scored[0].score - scored[1].score) <= 12) {
-              ambiguous = true; // 僅差の候補が複数ある → 確認画面で候補ボタンを並べる
-            }
-          }
-          if (!model && !kiban && res.act === 'start' && !scored.length) {
-            vibrate('error');
-            showToast('機種や機番を聞き取れませんでした。もう一度お試しください。', true);
-            return;
-          }
-          voiceCtx = {
-            stageCode: stage.code, act: res.act,
-            model: model || '', kubun: kubun || '―', kiban: kiban || '',
-            heard: res.heard, scored: scored
-          };
-          // 僅差の候補があるとき、または何も特定できなかったときは候補一覧を最初から開く
-          voiceEditOpen = ambiguous || (!model && !kiban);
-          openVoiceModal();
-        }
-
-        /* ---------- 音声の確認モーダル ---------- */
-        function openVoiceModal() {
-          vibrate('select');
-          renderVoiceModal();
-          document.getElementById('voiceModal').hidden = false;
-        }
-        function closeVoiceModal() {
-          document.getElementById('voiceModal').hidden = true;
-          voiceCtx = null;
-          voiceEditOpen = false;
-        }
-
-        function renderVoiceModal() {
-          if (!voiceCtx) return;
-          var ctx = voiceCtx;
-          var stage = stageByCode(ctx.stageCode);
-          document.getElementById('voiceHeard').textContent = '聞き取り：' + ctx.heard;
-          var workText = workLabel({ model: ctx.model, kubun: ctx.kubun === 'SET' ? '' : ctx.kubun, kiban: ctx.kiban });
-          var h = '<div class="voice-work">' + esc(workText || '（ワーク未選択）');
-          if (ctx.kubun === 'SET') h += ' <span class="voice-set">セット ＝ F・R の2件</span>';
-          h += '</div>';
-          h += '<div class="voice-op">' + esc(stage ? stage.name : '') + ' ・ ' + esc(VOICE_ACT_LABEL[ctx.act] || '') + '</div>';
-          document.getElementById('voiceResult').innerHTML = h;
-
-          var editEl = document.getElementById('voiceEdit');
-          if (!voiceEditOpen) {
-            editEl.hidden = true;
-            editEl.innerHTML = '';
-            return;
-          }
-          editEl.hidden = false;
-          var e = '<div class="cand-label">候補から選ぶ</div>';
-          if (ctx.scored.length) {
-            ctx.scored.forEach(function (s, i) {
-              var w = s.w;
-              var isSel = ctx.model === w.model && ctx.kiban === w.kiban &&
-                (ctx.kubun === w.kubun || ctx.kubun === 'SET');
-              e += '<button type="button" class="voice-cand' + (isSel ? ' selected' : '') + '" data-v-cand="' + i + '">' +
-                esc(workLabel(w)) + (w.src === 'current' ? '（作業中）' : '') + '</button>';
-            });
-          } else {
-            e += '<div class="cand-none">候補はありません</div>';
-          }
-          e += '<div class="manual-label">直す</div>';
-          e += '<div class="manual-grid">' +
-            '<div><label for="v-stage">工程</label>' +
-            '<select id="v-stage" data-vfield="stage">' +
-            [['mask', 'マスキング'], ['load', '搭載']].map(function (o) {
-              return '<option value="' + o[0] + '"' + (ctx.stageCode === o[0] ? ' selected' : '') + '>' + o[1] + '</option>';
-            }).join('') +
-            '</select></div>' +
-            '<div><label for="v-model">機種＋型式</label>' +
-            '<input id="v-model" data-vfield="model" type="text" autocomplete="off" value="' + esc(ctx.model) + '"></div>' +
-            '<div><label for="v-kubun">区分</label>' +
-            '<select id="v-kubun" data-vfield="kubun">' +
-            [['F', 'F'], ['R', 'R'], ['SET', 'セット'], ['―', '―']].map(function (o) {
-              return '<option value="' + o[0] + '"' + (ctx.kubun === o[0] ? ' selected' : '') + '>' + o[1] + '</option>';
-            }).join('') +
-            '</select></div>' +
-            '<div><label for="v-kiban">機番</label>' +
-            '<input id="v-kiban" data-vfield="kiban" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" value="' + esc(ctx.kiban) + '"></div>' +
-            '</div>';
-          e += '<div class="manual-grid" style="grid-template-columns:1fr;margin-top:8px;">' +
-            '<div><label for="v-act">操作</label>' +
-            '<select id="v-act" data-vfield="act">' +
-            [['start', '開始'], ['done', '完了'], ['int', '中断（不具合）'], ['res', '再開']].map(function (o) {
-              return '<option value="' + o[0] + '"' + (ctx.act === o[0] ? ' selected' : '') + '>' + o[1] + '</option>';
-            }).join('') +
-            '</select></div>' +
-            '</div>';
-          editEl.innerHTML = e;
-
-          var candBtns = editEl.querySelectorAll('[data-v-cand]');
-          Array.prototype.forEach.call(candBtns, function (btn) {
-            btn.addEventListener('click', function () {
-              var s = ctx.scored[parseInt(btn.getAttribute('data-v-cand'), 10) || 0];
-              if (!s) return;
-              ctx.model = s.w.model;
-              ctx.kiban = s.w.kiban;
-              if (ctx.kubun !== 'SET') ctx.kubun = s.w.kubun;
-              vibrate('select');
-              renderVoiceModal();
-            });
-          });
-          var fields = editEl.querySelectorAll('[data-vfield]');
-          Array.prototype.forEach.call(fields, function (f) {
-            f.addEventListener('change', function () {
-              var field = f.getAttribute('data-vfield');
-              var v = f.value.trim();
-              if (field === 'stage') {
-                ctx.stageCode = v;
-                var stg = stageByCode(v);
-                if (stg) ctx.scored = matchVoiceWork(stg, ctx);
-              } else if (field === 'model') {
-                ctx.model = v.toUpperCase().replace(/\s/g, '');
-              } else if (field === 'kiban') {
-                ctx.kiban = v.replace(/[^0-9]/g, '');
-              } else if (field === 'kubun') {
-                ctx.kubun = v;
-              } else if (field === 'act') {
-                ctx.act = v;
-              }
-              renderVoiceModal();
-            });
-          });
-        }
-
-        // 「送信する」を押したときだけ送信する (自動送信はしない)。
-        // 区分がセットの場合は F・R の2件として、1件目の送信が終わってから2件目を送る。
-        function confirmVoiceSend() {
-          var ctx = voiceCtx;
-          if (!ctx) return;
-          var stage = stageByCode(ctx.stageCode);
-          if (!stage) return;
-          if (!canWrite) {
-            showToast('書き込み中継が指定されていないため送信できません。', true);
-            return;
-          }
-          if (isBusyKey(stage.code)) {
-            showToast('送信中です。少し待ってから「送信する」を押してください。', true);
-            return;
-          }
-          if (ctx.act === 'start' && !ctx.model && !ctx.kiban) {
-            vibrate('error');
-            voiceEditOpen = true;
-            renderVoiceModal();
-            showToast('機種か機番を選んでください。', true);
-            return;
-          }
-          var works;
-          if (ctx.kubun === 'SET') {
-            works = [
-              { model: ctx.model, kubun: 'F', kiban: ctx.kiban },
-              { model: ctx.model, kubun: 'R', kiban: ctx.kiban }
-            ];
-          } else {
-            works = [{ model: ctx.model, kubun: ctx.kubun || '―', kiban: ctx.kiban }];
-          }
-          var act = ctx.act;
-          closeVoiceModal();
-          sendVoiceQueue(stage, act, works);
-        }
-
-        function sendVoiceQueue(stage, act, works) {
-          var i = 0;
-          function next() {
-            if (i >= works.length) return;
-            var w = works[i++];
-            callRelay(stage, act, w);
-            if (i < works.length) {
-              var timer = setInterval(function () {
-                if (!isBusyKey(stage.code)) {
-                  clearInterval(timer);
-                  next();
-                }
-              }, 300);
-              setTimeout(function () { clearInterval(timer); }, 30000); // 安全弁
-            }
-          }
-          next();
-        }
-
         /* ---------- meter parts ---------- */
         // Big-number readout: elapsed / standard / remaining at a glance.
         function meterBlock(ratio, elapsed, std, state) {
@@ -1834,12 +1752,74 @@
         }
 
         /* ---------- rendering ---------- */
+        // 再描画で入力中の文字が消えないようにする仕組み。
+        // render() は全カードの innerHTML を作り直すため、フォーカス中の
+        // text input / textarea にある未保存の値 (iOS のキーボード音声入力は
+        // 確定まで 'input' イベントが来ないことがある) が失われてしまう。
+        // render() の前後で値・フォーカス・キャレットを退避/復元し、復元後に
+        // 'input' を dispatch して既存ハンドラに状態変数へ取り込ませる。
+        // ハンドラが render() を呼ぶ場合があるので、その再描画の中では
+        // 二重に dispatch しない (inputRestoreBusy で抑止する)。
+        var inputRestoreBusy = false;
+        function isTextEditing() {
+          var ae = document.activeElement;
+          if (!ae) return false;
+          return ae.tagName === 'TEXTAREA' ||
+            (ae.tagName === 'INPUT' && (!ae.type || ae.type === 'text'));
+        }
+        function saveActiveInput() {
+          var ae = document.activeElement;
+          if (!ae || !ae.id || !isTextEditing()) return null;
+          var sel = null;
+          try { sel = (typeof ae.selectionStart === 'number') ? ae.selectionStart : null; } catch (e) { sel = null; }
+          return { id: ae.id, value: ae.value, sel: sel };
+        }
+        function restoreActiveInput(saved) {
+          if (!saved) return;
+          var el = document.getElementById(saved.id);
+          if (!el) return;
+          el.value = saved.value;
+          try { el.focus(); } catch (e) { /* noop */ }
+          if (saved.sel != null) {
+            try { el.setSelectionRange(saved.sel, saved.sel); } catch (e) { /* noop */ }
+          }
+          if (inputRestoreBusy) return;
+          inputRestoreBusy = true;
+          try {
+            var ev;
+            if (typeof Event === 'function') {
+              ev = new Event('input', { bubbles: true });
+            } else {
+              ev = document.createEvent('Event');
+              ev.initEvent('input', true, false);
+            }
+            el.dispatchEvent(ev);
+          } catch (e) { /* noop */ }
+          inputRestoreBusy = false;
+          // dispatch 先のハンドラが再描画した場合、フォーカスが外れている
+          // ことがあるので、同じ id の要素へ戻す。
+          var el2 = document.getElementById(saved.id);
+          if (el2 && document.activeElement !== el2) {
+            try { el2.focus(); } catch (e) { /* noop */ }
+            if (saved.sel != null) {
+              try { el2.setSelectionRange(saved.sel, saved.sel); } catch (e) { /* noop */ }
+            }
+          }
+        }
+
         function render() {
+          var savedInput = saveActiveInput();
           // The refill card renders even before the sheet loads (loading state);
           // its buttons follow the refill row's state once data arrives.
           if (refillEl) {
             refillEl.innerHTML = renderRefillCard();
             bindRefillEvents();
+          }
+          // v27: リーダーからの連絡の帯 (キューの上)。中継のリストに依存するので、
+          // 現在状況シートの読み込み前でも描く。
+          if (noteEl) {
+            noteEl.innerHTML = renderNoteBand();
+            bindNoteEvents();
           }
           // 事前登録カード: 一覧はシート読み込みに依存するが、フォームは先に描く。
           if (queueEl) {
@@ -1862,17 +1842,57 @@
             reportEl.innerHTML = renderReportCard();
             bindReportEvents();
           }
-          if (!sheetRows) return;
+          // v27: ページ下部の「リーダー宛の連絡」欄 (K8のみ) と「リーダーへ連絡」フォーム。
+          if (leadEl) {
+            leadEl.innerHTML = renderLeadArea();
+            bindLeadEvents();
+          }
+          if (!sheetRows) { restoreActiveInput(savedInput); return; }
           var html = '';
           STAGES.forEach(function (stage) {
             html += renderCard(stage);
+            // ショットは入力カードを持たない自動工程: 搭載の直後に表示専用の細い帯を出す
+            if (stage.code === 'load') html += renderShotBand();
           });
           cardsEl.innerHTML = html;
           bindCardEvents();
-          if (presetEl) {
-            presetEl.innerHTML = renderPresetCard();
-            bindPresetEvents();
+          restoreActiveInput(savedInput);
+        }
+
+        // エアブロー完了 → 塗装マスキング開始の「つなぎ」判定。
+        // エアブローと塗装マスキングは同じ場所・同じ担当で連続するため、
+        // エアブローの完了ワークをそのまま塗装マスキングで開始できる
+        // ボタンをエアブローカードに出す。開始できるワークを返し、
+        // 出さない場合は null を返す:
+        // - エアブロー行に完了ワークが残っていない
+        // - 塗装マスキング行が作業中・中断中・修正中 (別ワークでも、
+        //   そのワーク自身が既に開始済みでも)
+        // - そのワーク自身の塗装マスキングが既に完了している
+        function airChainWork(airRow) {
+          if (!airRow || !(airRow.model || airRow.kiban)) return null;
+          var pmStage = stageByCode('pmask');
+          var pm = pmStage ? parseRow(pmStage.row) : null;
+          if (pm && (pm.model || pm.kiban)) {
+            var pst = stageState(pm);
+            if (pst === 'working' || pst === 'interrupted' || pst === 'fixing') return null;
+            var same = (pm.model || '') === (airRow.model || '') &&
+              (pm.kubun || '―') === (airRow.kubun || '―') &&
+              (pm.kiban || '') === (airRow.kiban || '');
+            if (same && pst === 'done') return null;
           }
+          return { model: airRow.model || '', kubun: airRow.kubun || '―', kiban: airRow.kiban || '' };
+        }
+
+        // 作業者バッジ: 他人の作業中・設定を自分のものと勘違いしてボタンを
+        // 押してしまうのを防ぐための表示。行の作業者が空なら何も出さない。
+        // 自分 (または自分の番号が不明) のときは中立色、他人のときは目立つ色で出す。
+        function workerBadge(worker, mode) {
+          var w = String(worker || '').trim();
+          if (!w) return '';
+          if (WORKER && w !== WORKER) {
+            return '<div class="worker-badge other">' + esc(w) + (mode === 'preset' ? ' が設定' : ' が作業中') + '</div>';
+          }
+          return '<div class="worker-badge">作業者：' + esc(w) + '</div>';
         }
 
         function renderCard(stage) {
@@ -1889,6 +1909,7 @@
 
           var pillClass = state, pillText = '';
           if (state === 'empty') pillText = '空き';
+          else if (state === 'premove') { pillText = '移動待ち'; pillClass = 'preset'; }
           else if (state === 'preset') pillText = '設定済み';
           else if (state === 'fixing') pillText = r.status || '修正中';
           else if (state === 'working') pillText = (r.status || '作業中');
@@ -1898,20 +1919,40 @@
           // 間だけ記録中の表示に差し替える (自由記録はボードに出ないため)。
           var loadMoveActive = (stage.code === 'load' && !!loadMove && (state === 'empty' || state === 'done'));
           if (loadMoveActive) { pillClass = 'working'; pillText = '記録中'; }
+          // 改造は複数台同時: ピルはボード行ではなく中継リストの台数で出す
+          // (リスト未取得の間はボード行の状態で出す)。
+          if (stage.code === 'mod' && modWorks) {
+            if (modWorks.length) { pillClass = 'working'; pillText = '作業中 ' + modWorks.length + '台'; }
+            else { pillClass = 'empty'; pillText = '空き'; }
+          }
 
           var justDone = (justDoneCode === stage.code && (Date.now() - justDoneAt < 4000)) ? ' just-done' : '';
-          var h = '<section class="card ' + (state === 'fixing' ? 'working' : state) + justDone + '" style="--stage:' + stage.color + ';--stage-rgb:' + stage.rgb + '">';
+          var h = '<section class="card ' + (state === 'fixing' ? 'working' : state) + (stage.code === 'oven' ? ' auto-card' : '') + justDone + '" style="--stage:' + stage.color + ';--stage-rgb:' + stage.rgb + '">';
           h += '<div class="card-head"><span class="stage-dot" aria-hidden="true"></span><span class="stage-name">' + esc(stage.name) + '</span>';
           if (stage.frame) h += '<span class="frame-badge">' + esc(stage.frame) + '</span>';
           h += '<span class="status-pill ' + pillClass + '">' + esc(pillText) + '</span></div>';
 
-          if (loadMoveActive) {
+          if (stage.code === 'mod') {
+            // 改造は複数台同時作業: ボード行の本体ではなく、中継リスト＋フォームで描く
+            h += renderModBody(stage, busy);
+          } else if (loadMoveActive) {
             h += renderLoadMoveBody();
+          } else if (stage.code === 'oven') {
+            // 乾燥炉は自動工程: 全状態をコンパクト表示専用ボディで描く
+            // (設定済みの開始ボタンと、トグルの中の手入力フォームは実操作として温存)
+            h += renderOvenBody(stage, r, state, busy);
           } else if (state === 'empty') {
             h += renderEmptyBody(stage, busy);
+            // 次ワーク設定は独立カードをやめ、ブースカード内に出す (K10のみ)
+            if (stage.code === 'booth' && WORKER === 'K10') h += renderBoothPresetForm();
+          } else if (state === 'premove') {
+            // 移動待ち (ブースのみ): 設定済みと同じ体裁 + 「移動した」ボタン。
+            // 汎用の取り消し（直前の操作）は設定済みと同様に出さない。
+            h += renderPreMoveBody(stage, r, busy);
           } else if (state === 'preset') {
             h += renderPresetBody(stage, r, busy);
-            h += undoBtn;
+            // 設定の取り消しは presetclear (renderPresetBody 内・K10のみ) を正とし、
+            // 汎用の取り消し（直前の操作）は設定済み表示に限って出さない (役割が重なるため)
           } else if (state === 'done') {
             // 完了したワークは上に残して見せ、その下で次の入力を受け付ける
             // (塗料交換カードと同じ考え方: 次の開始でボードの行は上書きされる)。
@@ -1919,14 +1960,26 @@
             var doneLabel = workLabel(r);
             h += '<div class="work-line">' + (doneLabel ? esc(doneLabel) : '<span class="dim">ワーク未登録</span>') + '</div>';
             var doneMeta = [];
+            if (r.worker) doneMeta.push('作業者 <strong>' + esc(r.worker) + '</strong>');
             if (r.start && r.start !== '―') doneMeta.push('開始 <strong>' + esc(r.start) + '</strong>');
             if (elapsed != null) doneMeta.push('経過 <strong>' + Math.round(elapsed) + '分</strong>');
             if (doneMeta.length) h += '<div class="meta-line">' + doneMeta.join(' ・ ') + '</div>';
+            // エアブローだけ: 完了ワークをそのまま塗装マスキングで開始できる
+            // 「つなぎ」ボタンを、完了ワークの表示の直下に出す (自動開始はしない)。
+            // 送信状態・成功表示は塗装マスキングの開始ボタンとキーを揃える。
+            if (stage.code === 'air') {
+              var chainWork = airChainWork(r);
+              if (chainWork) {
+                var chainUi = actUi('pmask', 'start', ICONS.tape + '続けて塗装マスキング開始（' + esc(workLabel(chainWork)) + '）');
+                h += '<button type="button" class="btn btn-start' + chainUi.cls + '" style="--stage-rgb:240,138,176" data-chain-start="pmask"' + (chainUi.dis || (!canWrite ? ' disabled' : '')) + '>' + chainUi.html + '</button>';
+              }
+            }
             h += renderEmptyBody(stage, busy, r);
           } else {
             // work present
             var label = workLabel(r);
             h += '<div class="work-line">' + (label ? esc(label) : '<span class="dim">ワーク未登録</span>') + '</div>';
+            h += workerBadge(r.worker, 'work');
             var hasMeter = (state === 'working' || state === 'interrupted' || state === 'fixing') && std != null && elapsed != null;
             var meta = [];
             if (r.start && r.start !== '―') meta.push('開始 <strong>' + esc(r.start) + '</strong>');
@@ -1968,28 +2021,190 @@
             }
             h += undoBtn;
           }
-          // 音声入力 (フェーズ1試作): マスキングと搭載のカードだけに大きなマイクボタンを置く
-          // 搭載で台車移動・ワーク移動を選んでいる/記録中の間は出さない (音声は搭載として送るため)。
-          if (stage.code === 'mask' || (stage.code === 'load' && !loadMoveActive && loadKind !== 'move')) {
-            var vListening = (voiceListeningStage === stage.code);
-            h += '<button type="button" class="btn btn-voice' + (vListening ? ' is-listening' : '') + '" data-voice="' + stage.code + '">' +
-              BICON.mic + (vListening ? '聞き取り中…（押すと停止）' : '音声で入力') + '</button>';
-            if (voiceStatus[stage.code]) {
-              h += '<div class="voice-status" role="status">' + esc(voiceStatus[stage.code]) + '</div>';
-            }
-          }
           h += '</section>';
           return h;
         }
 
-        // 「設定済み」body: preset work shown big, only a 開始 button (no chips / manual input).
+        // 改造のワークごとの送信キー (送信中・成功表示をワーク単位に分けるため)
+        function modWorkKey(w) {
+          return 'mod:' + (w.model || '') + '|' + (w.kubun || '―') + '|' + (w.kiban || '');
+        }
+
+        // 改造カードの本体 (v23・複数台同時対応):
+        // 開いているワークを中継リストから並べ、それぞれに専用の完了ボタンを付ける。
+        // 一覧の下には手入力フォーム＋開始 (もう1台の追加) を置く (renderEmptyBody)。
+        // 取り消しは従来どおり「直前の操作」に対して、フォーム側のボタンから出す。
+        function renderModBody(stage, busy) {
+          var h = '';
+          if (modWorks === null) {
+            h += '<div class="cand-none">読み込み中…</div>';
+          } else if (modWorks.length) {
+            h += '<div class="cand-label">作業中のワーク（' + modWorks.length + '台）</div>';
+            modWorks.forEach(function (w, i) {
+              var el = elapsedFromStart(w.start);
+              h += '<div class="mod-item">';
+              h += '<div class="work-line">' + esc(workLabel(w)) + '</div>';
+              h += workerBadge(w.worker, 'work');
+              var meta = [];
+              if (w.start) meta.push('開始 <strong>' + esc(w.start) + '</strong>');
+              if (el != null) meta.push('経過 <strong>' + Math.round(el) + '分</strong>');
+              if (meta.length) h += '<div class="meta-line">' + meta.join(' ・ ') + '</div>';
+              var dUi = actUi(modWorkKey(w), 'done', BICON.check + '完了');
+              h += '<button type="button" class="btn btn-done' + dUi.cls + '" data-mod-done="' + i + '"' + (dUi.dis || (!canWrite ? ' disabled' : '')) + '>' + dUi.html + '</button>';
+              h += '</div>';
+            });
+          }
+          h += renderEmptyBody(stage, busy);
+          return h;
+        }
+
+        // 「移動待ち」body (ブースのみ): 塗装マスキング完了で自動設定されたワークが、
+        // 牽引装置でブースへ運ばれるのを待っている状態。設定済みと同じ体裁
+        // (ワーク表示 + 作業者バッジ + 開始ボタン) に、「移動した」ボタンを足す。
+        // 開始はこの状態からでも押せる (「移動した」は移動の記録のためで、必須ではない)。
+        function renderPreMoveBody(stage, r, busy) {
+          var label = workLabel(r);
+          var startUi = actUi(stage.code, 'start', ICONS[stage.icon] + '開始');
+          var moveUi = actUi(stage.code, 'move', '移動した');
+          var h = '<div class="work-line">' + (label ? esc(label) : '<span class="dim">ワーク未登録</span>') + '</div>';
+          h += workerBadge(r.worker, 'preset');
+          h += '<button type="button" class="btn btn-start' + startUi.cls + '" data-act="start" data-stage="' + stage.code + '"' + (startUi.dis || (!canWrite ? ' disabled' : '')) + '>' + startUi.html + '</button>';
+          h += '<button type="button" class="btn btn-sub' + moveUi.cls + '" data-act="move" data-stage="' + stage.code + '"' + (moveUi.dis || (!canWrite ? ' disabled' : '')) + '>' + moveUi.html + '</button>';
+          return h;
+        }
+
+        // 「設定済み」body: preset work at the card's normal work size, a 開始 button,
+        // and (K10 only) a small presetclear sub-button. No chips / manual input here.
         // The start handler sends the row's own model/kubun/kiban to the relay as-is.
         function renderPresetBody(stage, r, busy) {
           var label = workLabel(r);
           var startUi = actUi(stage.code, 'start', ICONS[stage.icon] + '開始');
-          var h = '<div class="work-line big">' + (label ? esc(label) : '<span class="dim">ワーク未登録</span>') + '</div>';
+          var h = '<div class="work-line">' + (label ? esc(label) : '<span class="dim">ワーク未登録</span>') + (presetSetUnit2 ? ' ＋ ' + esc(workLabel(presetSetUnit2)) + '（セット）' : '') + '</div>';
+          h += workerBadge(r.worker, 'preset');
           h += '<button type="button" class="btn btn-start' + startUi.cls + '" data-act="start" data-stage="' + stage.code + '"' + (startUi.dis || (!canWrite ? ' disabled' : '')) + '>' + startUi.html + '</button>';
+          // 設定の取り消しは K10 のページだけに出す (他の作業者が誤って取り消さないため)
+          if (WORKER === 'K10') {
+            var pClearUi = actUi(stage.code, 'presetclear', '設定を取り消す');
+            h += '<button type="button" class="btn btn-sub btn-int' + pClearUi.cls + '" data-p-act="presetclear"' + (pClearUi.dis || (!canWrite ? ' disabled' : '')) + '>' + pClearUi.html + '</button>';
+          }
           return h;
+        }
+
+        // 乾燥炉カードの本体 (自動工程のためコンパクト表示):
+        // 作業中はワーク名・開始・経過と細いメーターを1ブロックで見せるだけ (ボタンなし)。
+        // 設定済みは開始ボタン (実操作) を小さいサブボタンで残す。
+        // 空き・完了の手入力フォームは初期表示から外し、「手入力を開く」トグルの中で
+        // 従来の renderEmptyBody をそのまま出す (非常時の手動開始の逃げ道として温存)。
+        function renderOvenBody(stage, r, state, busy) {
+          var std = (r && r.std != null) ? r.std : stage.stdDefault;
+          var elapsed = r ? (r.elapsed != null ? r.elapsed : elapsedFromStart(r.start)) : null;
+          var h = '';
+          if (state === 'preset') {
+            var pLabel = workLabel(r);
+            h += '<div class="work-line compact">' + (pLabel ? esc(pLabel) : '<span class="dim">ワーク未登録</span>') + '</div>';
+            h += workerBadge(r.worker, 'preset');
+            var sUi = actUi(stage.code, 'start', ICONS[stage.icon] + '開始');
+            h += '<button type="button" class="btn btn-sub btn-start' + sUi.cls + '" data-act="start" data-stage="oven"' + (sUi.dis || (!canWrite ? ' disabled' : '')) + '>' + sUi.html + '</button>';
+            return h;
+          }
+          if (state === 'working' || state === 'interrupted' || state === 'fixing') {
+            h += ovenWorkBlock(r, elapsed, std, state);
+            return h;
+          }
+          // done / empty: 完了ワークがあれば先にコンパクトに見せ、手入力はトグルの中
+          if (state === 'done') h += ovenWorkBlock(r, elapsed, std, state);
+          if (autoFormOpen[stage.code]) {
+            h += renderEmptyBody(stage, busy, state === 'done' ? r : undefined);
+            h += '<button type="button" class="btn-clear auto-toggle" data-auto-toggle="oven">手入力を閉じる</button>';
+          } else {
+            h += '<div class="auto-line"><span class="auto-line-text">' +
+              (state === 'done' ? '次のワークは自動で入ります' : 'ワークは入っていません') +
+              '</span><button type="button" class="btn-clear auto-toggle" data-auto-toggle="oven">手入力を開く</button></div>';
+          }
+          return h;
+        }
+
+        // 乾燥炉のコンパクトなワーク表示: ワーク名 (小さめ) + 作業者 + 開始・経過 + 細いメーター
+        function ovenWorkBlock(r, elapsed, std, state) {
+          var label = workLabel(r);
+          var h = '<div class="work-line compact">' + (label ? esc(label) : '<span class="dim">ワーク未登録</span>') + '</div>';
+          h += workerBadge(r.worker, 'work');
+          var meta = [];
+          if (r.start && r.start !== '―') meta.push('開始 <strong>' + esc(r.start) + '</strong>');
+          if (elapsed != null) meta.push('経過 <strong>' + Math.round(elapsed) + '分</strong>');
+          if (meta.length) h += '<div class="meta-line">' + meta.join(' ・ ') + '</div>';
+          if (std != null && elapsed != null && state !== 'done') h += meterSlim(elapsed / std, elapsed, std, state);
+          return h;
+        }
+
+        // 細いメーター: 標準・残りを1行で + 6px バー (色ルールは meterBlock と同じ)
+        function meterSlim(ratio, elapsed, std, state) {
+          var cls = state === 'interrupted' ? ' stop' : (ratio >= 1 ? ' over' : (ratio >= 0.8 ? ' warn' : ''));
+          var remain = std - elapsed;
+          var remainText;
+          if (remain > 0) remainText = '残り ' + Math.max(1, Math.round(remain)) + '分';
+          else if (remain < 0) remainText = Math.round(-remain) + '分 超過';
+          else remainText = '標準時間に到達';
+          var pct = Math.round(Math.min(1, Math.max(0, ratio)) * 100);
+          return '<div class="meter-slim' + cls + '"><div class="ms-facts"><span>標準 <strong>' + Math.round(std) + '分</strong></span>' +
+            '<span class="ms-remain">' + remainText + '</span></div>' +
+            '<div class="meter-bar slim' + cls + '" aria-hidden="true"><i style="width:' + pct + '%"></i></div></div>';
+        }
+
+        // ショットは入力カードを持たない自動工程 (搭載完了で自動開始・標準24分で自動終了)。
+        // 搭載カードの直後に表示専用の細い帯を出し、中身と終了予定だけが読めるようにする。
+        // ボタン・入力欄は付けない。データはシートのショット行 (SHOT_ROW) をそのまま読む。
+        var SHOT_STD = 24;
+        function addMinutesHHMM(startStr, mins) {
+          var m = /(\d{1,2}):(\d{2})/.exec(startStr || '');
+          if (!m) return '';
+          var t = ((+m[1]) * 60 + (+m[2]) + mins) % 1440;
+          if (t < 0) t += 1440;
+          var hh = Math.floor(t / 60), mm = t % 60;
+          return (hh < 10 ? '0' : '') + hh + ':' + (mm < 10 ? '0' : '') + mm;
+        }
+
+        function renderShotBand() {
+          var r = parseRow(SHOT_ROW);
+          var hasWork = !!(r && (r.model || r.kiban));
+          var done = hasWork && r.status.indexOf('完了') >= 0;
+          var running = hasWork && !done;
+          var stateCls = running ? 'working' : (done ? 'done' : 'empty');
+          var pillText = running ? (r.status || 'ショット運転中') : (done ? (r.status || '完了') : '空き');
+          var h = '<section class="card shot-band ' + stateCls + '" style="--stage:#ff9f2e;--stage-rgb:255,159,46">';
+          h += '<div class="card-head"><span class="stage-dot" aria-hidden="true"></span><span class="stage-name">ショット</span>' +
+            '<span class="status-pill ' + stateCls + '">' + esc(pillText) + '</span></div>';
+          if (!hasWork) return h + '</section>';
+          var label = workLabel(r);
+          h += '<div class="work-line compact">' + (label ? esc(label) : '<span class="dim">ワーク未登録</span>') + '</div>';
+          var std = (r.std != null) ? r.std : SHOT_STD;
+          var elapsed = (r.elapsed != null ? r.elapsed : elapsedFromStart(r.start));
+          var meta = [];
+          if (r.start && r.start !== '―') meta.push('開始 <strong>' + esc(r.start) + '</strong>');
+          if (elapsed != null) meta.push('経過 <strong>' + Math.round(elapsed) + '分</strong>');
+          if (running) {
+            var endStr = addMinutesHHMM(r.start, std);
+            if (endStr) meta.push('終了予定 <strong>' + endStr + '</strong>');
+          }
+          if (meta.length) h += '<div class="meta-line">' + meta.join(' ・ ') + '</div>';
+          if (running && elapsed != null) h += shotMeterSlim(elapsed, std);
+          return h + '</section>';
+        }
+
+        // ショット帯の細いメーター: 乾燥炉の meterSlim と同系統 (事実行 + 6px バー)。
+        // 残り時間は「あと◯分」、予定を過ぎたら「◯分 超過」で出す。
+        function shotMeterSlim(elapsed, std) {
+          var ratio = elapsed / std;
+          var cls = ratio >= 1 ? ' over' : (ratio >= 0.8 ? ' warn' : '');
+          var remain = std - elapsed;
+          var remainText;
+          if (remain > 0) remainText = 'あと ' + Math.max(1, Math.round(remain)) + '分';
+          else if (remain < 0) remainText = Math.round(-remain) + '分 超過';
+          else remainText = '終了予定に到達';
+          var pct = Math.round(Math.min(1, Math.max(0, ratio)) * 100);
+          return '<div class="meter-slim' + cls + '"><div class="ms-facts"><span>標準 <strong>' + Math.round(std) + '分</strong></span>' +
+            '<span class="ms-remain">' + remainText + '</span></div>' +
+            '<div class="meter-bar slim' + cls + '" aria-hidden="true"><i style="width:' + pct + '%"></i></div></div>';
         }
 
         // 搭載カード: 台車移動・ワーク移動の記録中 body。
@@ -2009,6 +2224,36 @@
 
         // excludeWork: 完了直後のカードで、いま完了したワーク自身を候補から外す
         // (前工程の行に完了として残っている間、同じワークが候補に再表示されるのを防ぐ)。
+        // 共同作業者の表示名 (コード＋短い名前)
+        function coWorkerLabel(code) {
+          for (var i = 0; i < WORKER_LIST.length; i++) {
+            if (WORKER_LIST[i].code === code) return code + ' ' + WORKER_LIST[i].name;
+          }
+          return code;
+        }
+
+        // 共同作業者の選択欄 (v26): 開始フォームに出す小さい欄。
+        // トグルをタップすると自分以外の全員がチップで開き、複数選択できる。
+        // 選択は開始の送信時だけ w2 として付け、完了・中断等の送信には付けない
+        // (中継が開始時の相手をボタン記録から辿る)。選択中のコードは欄の上に見える。
+        function renderCoPicker(code) {
+          if (!WORKER) return '';
+          var sel = coWorkers[code] || [];
+          var h = '<div class="manual-label">共同作業者</div>';
+          h += '<button type="button" class="co-toggle' + (sel.length ? ' has' : '') + '" data-co-toggle="' + code + '">' +
+            (sel.length ? '共同作業者：' + sel.map(coWorkerLabel).join('・') + '（タップで変更）' : 'タップして選ぶ（任意）') + '</button>';
+          if (coOpen[code]) {
+            h += '<div class="free-procs" role="group" aria-label="共同作業者">';
+            WORKER_LIST.forEach(function (w) {
+              if (w.code === WORKER) return;
+              var on = sel.indexOf(w.code) >= 0;
+              h += '<button type="button" class="proc-chip' + (on ? ' selected' : '') + '" data-co="' + w.code + '" data-co-stage="' + code + '" aria-pressed="' + (on ? 'true' : 'false') + '"' + (!canWrite ? ' disabled' : '') + '>' + w.code + ' ' + esc(w.name) + '</button>';
+            });
+            h += '</div>';
+          }
+          return h;
+        }
+
         function renderEmptyBody(stage, busy, excludeWork) {
           var cands = getCandidates(stage);
           if (excludeWork) {
@@ -2079,6 +2324,13 @@
               '<div><label for="m2-kiban-' + stage.code + '">機番</label>' +
               '<input id="m2-kiban-' + stage.code + '" data-manual2="' + stage.code + '" data-field2="kiban" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="数字" value="' + esc(man2v.kiban) + '"></div>' +
               '</div>';
+          }
+
+          // 共同作業者の選択欄 (v26): 人の開始がある工程の開始フォームにだけ出す。
+          // 乾燥炉 (自動工程) と、搭載の「台車移動・ワーク移動」(自由記録として送る)
+          // には付けない。
+          if (stage.code !== 'oven' && !(stage.code === 'load' && loadKind === 'move')) {
+            h += renderCoPicker(stage.code);
           }
 
           // resolve effective selection: explicit candidate selection wins; else complete manual input
@@ -2170,24 +2422,30 @@
           if ((state === 'working' || state === 'interrupted') && r) {
             var elapsed = r.elapsed != null ? r.elapsed : elapsedFromStart(r.start);
             var meta = [];
+            if (r.worker) meta.push('作業者 <strong>' + esc(r.worker) + '</strong>');
             if (r.start && r.start !== '―') meta.push('開始 <strong>' + esc(r.start) + '</strong>');
             if (elapsed != null) meta.push('経過 <strong>' + Math.round(elapsed) + '分</strong>');
             if (meta.length) h += '<div class="meta-line">' + meta.join(' ・ ') + '</div>';
+            // 交換中であることを一目で分かる大きさで出す (重労働の区切りを明確にする)
+            h += '<div class="refill-now"><span class="dot" aria-hidden="true"></span>塗料交換中' + (state === 'interrupted' ? '（中断）' : '') + '</div>';
           }
 
           if (state === 'loading') {
             h += '<button type="button" class="btn btn-start" disabled>読み込み中…</button>';
           } else if (state === 'empty' || state === 'done') {
+            if (state === 'done' && r && r.worker) h += '<div class="meta-line">作業者 <strong>' + esc(r.worker) + '</strong></div>';
+            // 共同作業者の選択欄 (v26): 開始のときだけ w2 として送る
+            h += renderCoPicker('refill');
             var rStartUi = actUi('refill', 'start', ICONS.spray + '開始');
             h += '<button type="button" class="btn btn-start' + rStartUi.cls + '" data-r-act="start"' + (rStartUi.dis || (!canWrite ? ' disabled' : '')) + '>' + rStartUi.html + '</button>';
           } else if (state === 'working') {
-            var rDoneUi = actUi('refill', 'done', BICON.check + '完了');
+            var rDoneUi = actUi('refill', 'done', BICON.check + '塗料交換終了');
             var rIntUi = actUi('refill', 'int', BICON.alert + '中断（不具合）');
             h += '<button type="button" class="btn btn-done' + rDoneUi.cls + '" data-r-act="done"' + (rDoneUi.dis || (!canWrite ? ' disabled' : '')) + '>' + rDoneUi.html + '</button>' +
               '<button type="button" class="btn btn-sub btn-int' + rIntUi.cls + '" data-r-act="int"' + (rIntUi.dis || (!canWrite ? ' disabled' : '')) + '>' + rIntUi.html + '</button>';
           } else if (state === 'interrupted') {
             var rResUi = actUi('refill', 'res', BICON.play + '再開');
-            var rDoneUi2 = actUi('refill', 'done', BICON.check + '完了');
+            var rDoneUi2 = actUi('refill', 'done', BICON.check + '塗料交換終了');
             h += '<button type="button" class="btn btn-resume' + rResUi.cls + '" data-r-act="res"' + (rResUi.dis || (!canWrite ? ' disabled' : '')) + '>' + rResUi.html + '</button>' +
               '<button type="button" class="btn btn-sub btn-done' + rDoneUi2.cls + '" data-r-act="done"' + (rDoneUi2.dis || (!canWrite ? ' disabled' : '')) + '>' + rDoneUi2.html + '</button>';
           }
@@ -2201,7 +2459,36 @@
           Array.prototype.forEach.call(btns, function (btn) {
             btn.addEventListener('click', function () {
               // st=refill で送る。機種・区分・機番は送らない (work=null)。
-              callRelay(REFILL, btn.getAttribute('data-r-act'), null);
+              // 共同作業者は開始のときだけ w2 として付ける (v26)。
+              var rAct = btn.getAttribute('data-r-act');
+              var w2 = (rAct === 'start') ? (coWorkers['refill'] || []).join(',') : '';
+              callRelay(REFILL, rAct, null, null, null, w2 || null);
+            });
+          });
+          bindCoPickerEvents(refillEl);
+        }
+
+        // 共同作業者のトグル・チップのバインド (v26)。対象エリア (工程カード群
+        // または塗料交換カード) の中だけを探す。選択は名簿順にそろえて保持する。
+        function bindCoPickerEvents(rootEl) {
+          if (!rootEl) return;
+          Array.prototype.forEach.call(rootEl.querySelectorAll('[data-co-toggle]'), function (btn) {
+            btn.addEventListener('click', function () {
+              var code = btn.getAttribute('data-co-toggle');
+              coOpen[code] = !coOpen[code];
+              render();
+            });
+          });
+          Array.prototype.forEach.call(rootEl.querySelectorAll('[data-co]'), function (chip) {
+            chip.addEventListener('click', function () {
+              var code = chip.getAttribute('data-co-stage');
+              var w = chip.getAttribute('data-co');
+              var arr = coWorkers[code] || [];
+              var ix = arr.indexOf(w);
+              if (ix >= 0) arr.splice(ix, 1); else arr.push(w);
+              coWorkers[code] = WORKER_LIST.map(function (x) { return x.code; }).filter(function (c) { return arr.indexOf(c) >= 0; });
+              vibrate('select');
+              render();
             });
           });
         }
@@ -2294,7 +2581,7 @@
                   '<button type="button" class="free-edit-btn danger" data-fname-del="' + i + '">削除</button></div>';
               });
               if (!freeNames.length) h += '<div class="cand-none">候補がありません。下から追加できます。</div>';
-              h += '<div class="free-edit-add"><input data-fname-new type="text" autocomplete="off" placeholder="新しい候補名" aria-label="新しい候補名" value="' + esc(freeNameNew) + '"><button type="button" class="free-edit-btn" data-fname-add>追加</button></div>';
+              h += '<div class="free-edit-add"><input id="f-name-new" data-fname-new type="text" autocomplete="off" placeholder="新しい候補名" aria-label="新しい候補名" value="' + esc(freeNameNew) + '"><button type="button" class="free-edit-btn" data-fname-add>追加</button></div>';
               h += '<button type="button" class="btn-clear" data-fname-edit-close>編集を終わる</button>';
               h += '</div>';
             } else {
@@ -2767,7 +3054,10 @@
         // タブがまだ無い (中継の貼り付け前) 場合は、カードに「準備中」とだけ出し、
         // 他のカードや画面全体には影響させない。
         var BRING_STAGE = { code: 'bring', color: '#2fb3a6', rgb: '47,179,166' };
-        var BRING_MODELS = ['HD1500', 'WA900R', 'WA800R', 'WD900R', 'WD800R', 'WA700R', 'WT150', 'WT250', 'WT500'];
+        // 持込依頼の対象機種 (完成形): HD1500 / WA900R / WA800R / WD900R / WD800R / WA700R / WT150 / WT250 / WT500。
+        // 入力は工程カードの手入力と同じ形 (機種+型式+区分) で組み立てる: 例 WA+900+区分R = WA900R、HD+1500 = HD1500、WT+150 = WT150。
+        // 機種セレクトの選択肢は手入力と同じ候補 (HD/HM/WA/WD/GD) に、持込で必要な WT を足したもの。
+        var BRING_MODEL_FAMILIES = ['HD', 'HM', 'WA', 'WD', 'GD', 'WT'];
         var BRING_YARD_YELLOW = 3; // ストックヤードの信号 (既定): 使われている区画がこの数で黄 (自動判定)
         var BRING_YARD_RED = 4; // ストックヤードの信号 (既定): 使われている区画がこの数で赤 (自動判定)
 
@@ -3024,8 +3314,10 @@
         function bringWorkKey(w) {
           return 'bring:' + (w.model || '') + '|' + (w.kubun || '―') + '|' + (w.kiban || '');
         }
+        // 手入力と同じ組み立て方: 機種 (例 WA) + 型式 (例 900) = WA900、
+        // 区分 (例 R) と合わせて完成形 WA900R の表記になる。
         function bringFormWork() {
-          var model = (bringForm.modelText || '').trim() || bringForm.chip || '';
+          var model = (bringForm.model || '') + (bringForm.gata || '');
           return { model: model, kubun: bringForm.kubun || '―', kiban: (bringForm.kiban || '').replace(/[^0-9]/g, '') };
         }
 
@@ -3130,15 +3422,20 @@
           }
 
           /* --- 登録フォーム --- */
+          // ワークの入力は工程カードの手入力と同じ形 (機種セレクト/型式/区分/機番の1行) に統一。
+          // 旧来の機種チップ+自由文の独自UIはやめ、見た目と操作を手入力に揃える。
           if (!bringForm.time) bringForm.time = defaultBringTime();
           h += '<div class="cand-label">持ってきてほしいワーク</div>';
-          h += '<div class="free-procs" role="group" aria-label="機種">';
-          BRING_MODELS.forEach(function (m) {
-            h += '<button type="button" class="proc-chip' + (bringForm.chip === m ? ' selected' : '') + '" data-b-chip="' + esc(m) + '" aria-pressed="' + (bringForm.chip === m ? 'true' : 'false') + '">' + esc(m) + '</button>';
-          });
-          h += '</div>';
-          h += '<div class="free-custom"><input id="b-model-text" data-b-field="modelText" type="text" autocomplete="off" placeholder="候補にない機種はここに入力" aria-label="機種を手入力" value="' + esc(bringForm.modelText) + '"></div>';
-          h += '<div class="manual-grid" style="grid-template-columns:.75fr 1.25fr;">' +
+          h += '<div class="manual-grid">' +
+            '<div><label for="b-model">機種</label>' +
+            '<select id="b-model" data-b-field="model">' +
+            '<option value="">選択</option>' +
+            BRING_MODEL_FAMILIES.map(function (m) {
+              return '<option value="' + m + '"' + (bringForm.model === m ? ' selected' : '') + '>' + m + '</option>';
+            }).join('') +
+            '</select></div>' +
+            '<div><label for="b-gata">型式</label>' +
+            '<input id="b-gata" data-b-field="gata" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="数字" value="' + esc(bringForm.gata) + '"></div>' +
             '<div><label for="b-kubun">区分</label>' +
             '<select id="b-kubun" data-b-field="kubun">' +
             ['F', 'R', '―'].map(function (k) {
@@ -3232,16 +3529,30 @@
               (w.arrived ? '<span class="yard-arr">到着 ' + esc(w.arrived) + '</span>' : '') +
               '<button type="button" class="yard-del' + delUi.cls + '" data-b-yarddel="' + yidx + '"' + (delUi.dis || dis) + '>' + delUi.html + '</button></div>';
           });
-          h += '<div class="manual-label">ヤードへ直接追加する区画</div>';
-          h += '<div class="zone-chips" role="group" aria-label="ヤードへ追加する区画">';
+          // 区画図グリッド: 実際の配置 (左上①・右上②・左下③・右下④／上が南・下が北) をそのまま入力欄にする。
+          // 空き区画を押すと上のフォームのワークをその区画へ yardadd する。使用中の区画はセルに
+          // ワークを表示するだけで、区画から外す操作は従来どおり上の一覧側で行う。
+          h += '<div class="manual-label">ヤードへ直接追加（空いている区画を押す）</div>';
+          var yardByZone = {};
+          bringYard.forEach(function (w) { if (w.zone) (yardByZone[w.zone] = yardByZone[w.zone] || []).push(w); });
+          var yardUi = actUi('bring-yard', 'yardadd', '');
+          h += '<div class="yard-map"><div class="yard-dir">南</div>' +
+            '<div class="yard-grid" role="group" aria-label="ストックヤード区画図">';
           ['①', '②', '③', '④'].forEach(function (z) {
-            var sel = bringYardZone === z;
-            h += '<button type="button" class="proc-chip' + (sel ? ' selected' : '') + '" data-b-yardzone="' + esc(z) + '" aria-pressed="' + (sel ? 'true' : 'false') + '">' + esc(z) + '</button>';
+            var ws = yardByZone[z] || [];
+            if (ws.length) {
+              var wlabel = esc(workLabel(ws[0])) + (ws.length > 1 ? ' ＋' + (ws.length - 1) + '件' : '');
+              h += '<div class="yard-cell used"><span class="yard-cell-zone">' + z + '</span>' +
+                '<span class="yard-cell-work">' + wlabel + '</span>' +
+                '<span class="yard-cell-state">使用中</span></div>';
+            } else {
+              h += '<button type="button" class="yard-cell free' + yardUi.cls + '" data-b-yardcell="' + z + '"' + (yardUi.dis || dis) + ' aria-label="区画' + z + 'へ追加">' +
+                '<span class="yard-cell-zone">' + z + '</span>' +
+                '<span class="yard-cell-state">空き</span></button>';
+            }
           });
-          h += '</div>';
-          var yardUi = actUi('bring-yard', 'yardadd', ICONS.hook + 'ヤードへ直接追加');
-          h += '<button type="button" class="btn btn-sub btn-start' + yardUi.cls + '" data-b-yard="1"' + (yardUi.dis || dis) + '>' + yardUi.html + '</button>';
-          h += '<div class="free-note">上のフォームの機種・区分・機番で追加します。区画を選ばないときは区画未指定で追加します。</div>';
+          h += '</div><div class="yard-dir">北</div></div>';
+          h += '<div class="free-note">空いている区画を押すと、上のフォームの機種・型式・区分・機番でその区画に追加します。</div>';
           h += '<div class="manual-label">信号の上書き</div>';
           var sigAutoUi = actUi('bring-signal', 'auto', '自動に戻す');
           var sigRedUi = actUi('bring-signal', 'red', '赤にする');
@@ -3305,23 +3616,15 @@
 
         function bindBringEvents() {
           if (!bringEl) return;
-          // 機種チップ: トグル。選んだら手入力欄より優先されるよう手入力は消す。
-          Array.prototype.forEach.call(bringEl.querySelectorAll('[data-b-chip]'), function (chip) {
-            chip.addEventListener('click', function () {
-              var m = chip.getAttribute('data-b-chip');
-              bringForm.chip = (bringForm.chip === m) ? '' : m;
-              if (bringForm.chip) bringForm.modelText = '';
-              render();
-            });
-          });
-          // フォームの入力: 入力中は再描画せず値だけ保持する (既存フォームと同じ流儀)
+          // フォームの入力: 入力中は再描画せず値だけ保持する (既存フォームと同じ流儀)。
+          // 型式・機番は手入力と同じく数字だけに絞る。
           Array.prototype.forEach.call(bringEl.querySelectorAll('[data-b-field]'), function (f) {
             var evt = f.tagName === 'SELECT' ? 'change' : 'input';
             f.addEventListener(evt, function () {
               var field = f.getAttribute('data-b-field');
-              if (field === 'kiban') {
-                bringForm.kiban = f.value.replace(/[^0-9]/g, '');
-                if (f.value !== bringForm.kiban) f.value = bringForm.kiban;
+              if (field === 'kiban' || field === 'gata') {
+                bringForm[field] = f.value.replace(/[^0-9]/g, '');
+                if (f.value !== bringForm[field]) f.value = bringForm[field];
               } else {
                 bringForm[field] = f.value;
               }
@@ -3334,15 +3637,15 @@
           if (addBtn) {
             addBtn.addEventListener('click', function () {
               var work = bringFormWork();
-              if (!work.model) {
+              if (!bringForm.model || !bringForm.gata) {
                 vibrate('error');
-                showToast('機種を選ぶか入力してください。', true);
+                showToast('機種と型式を入力してください。', true);
                 return;
               }
               if (!bringForm.time) bringForm.time = defaultBringTime();
               callBringRelay('add', work, { time: bringForm.time, memo: (bringForm.memo || '').trim() }, 'bring-add', '✓ 登録しました', null, function () {
-                bringForm.chip = '';
-                bringForm.modelText = '';
+                bringForm.model = '';
+                bringForm.gata = '';
                 bringForm.kiban = '';
                 bringForm.memo = '';
               });
@@ -3395,14 +3698,6 @@
                 null, bringWorkKey(w), '✓ ヤードから外しました');
             });
           });
-          // ヤードへ直接追加する区画のチップ: 選ぶだけ (もう一度押すと選択を外す)。
-          Array.prototype.forEach.call(bringEl.querySelectorAll('[data-b-yardzone]'), function (chip) {
-            chip.addEventListener('click', function () {
-              var z = chip.getAttribute('data-b-yardzone');
-              bringYardZone = (bringYardZone === z) ? '' : z;
-              render();
-            });
-          });
           Array.prototype.forEach.call(bringEl.querySelectorAll('[data-b-del]'), function (btn) {
             btn.addEventListener('click', function () {
               var w = bringReq[parseInt(btn.getAttribute('data-b-del'), 10) || 0];
@@ -3435,20 +3730,18 @@
               });
             });
           });
-          // ヤードへ直接追加: フォームの機種・区分・機番を使う
-          var yardBtn = bringEl.querySelector('[data-b-yard]');
-          if (yardBtn) {
-            yardBtn.addEventListener('click', function () {
-              var work = bringFormWork();
-              if (!work.model) {
+          // ヤードへ直接追加: 区画図の空きセルを押すと、その区画へフォームのワークを追加する
+          Array.prototype.forEach.call(bringEl.querySelectorAll('[data-b-yardcell]'), function (cell) {
+            cell.addEventListener('click', function () {
+              if (!bringForm.model || !bringForm.gata) {
                 vibrate('error');
-                showToast('機種を選ぶか入力してください。', true);
+                showToast('先にワークを入力してください（機種と型式）', true);
                 return;
               }
-              callBringRelay('yardadd', work, bringYardZone ? { zone: bringYardZone } : null,
-                'bring-yard', '✓ ヤードに追加しました', null, function () { bringYardZone = ''; });
+              callBringRelay('yardadd', bringFormWork(), { zone: cell.getAttribute('data-b-yardcell') },
+                'bring-yard', '✓ ヤードに追加しました');
             });
-          }
+          });
           // 信号の上書き
           Array.prototype.forEach.call(bringEl.querySelectorAll('[data-b-signal]'), function (btn) {
             btn.addEventListener('click', function () {
@@ -3558,6 +3851,95 @@
           return parts.length ? parts.join(' ') : '未確定の記録があります';
         }
 
+        // 確認リスト (v24): 中継の集計に付いてくる checks (open / gaps) を、
+        // 集計表示の上部に出す。各件の「追加する」で押し忘れた記録の追加
+        // フォームへ対象が入った状態にし、そこへスクロールする。
+        // 日報の数字そのものはここでは編集しない (記録ベースを維持する)。
+        // v26: 前後工程の「目安」(anchor) の表示と、unstarted (完了だけ入って
+        // いて開始がない記録) の行を足す。目安は追加フォームの時刻の初期値に
+        // 使うだけで、記録を自動で作ることはしない。
+        function renderReportChecks(r) {
+          var chk = r.checks;
+          if (!chk) return '';
+          var opens = chk.open || [];
+          var gaps = chk.gaps || [];
+          var unstarted = chk.unstarted || [];
+          var h = '<div class="report-checks"><div class="report-checks-title">確認リスト</div>';
+          if (!opens.length && !gaps.length && !unstarted.length) {
+            h += '<div class="report-checks-ok">抜けている記録はありません</div>';
+          }
+          opens.forEach(function (it, i) {
+            var label = esc(it.station || '');
+            var wl = workLabel(it);
+            if (wl) label += ' ' + esc(wl);
+            var txt = label + '：' + esc(it.start || '') + '開始・完了が入っていません';
+            if (it.anchor) {
+              txt += '<div class="report-check-ref">参考：' + esc(it.anchor.station || '') + 'が ' + esc(it.anchor.time || '') + ' に開始しています。この頃までに終わっていたはずです</div>';
+            }
+            h += '<div class="report-check-item"><div class="report-check-text">' + txt + '</div>' +
+              '<button type="button" class="report-check-add" data-chk-open="' + i + '">追加する</button></div>';
+          });
+          unstarted.forEach(function (it, i) {
+            var label = esc(it.station || '');
+            var wl = workLabel(it);
+            if (wl) label += ' ' + esc(wl);
+            var txt = label + '：完了だけ入っていて、開始がありません';
+            if (it.anchor) {
+              txt += '<div class="report-check-ref">参考：' + esc(it.anchor.station || '') + 'が ' + esc(it.anchor.time || '') + ' に完了しています</div>';
+            }
+            h += '<div class="report-check-item"><div class="report-check-text">' + txt + '</div>' +
+              '<button type="button" class="report-check-add" data-chk-unstarted="' + i + '">追加する</button></div>';
+          });
+          gaps.forEach(function (it, i) {
+            h += '<div class="report-check-item"><div class="report-check-text">' +
+              esc(it.start || '') + '〜' + esc(it.end || '') + ' の' + esc(reportNum(it.minutes)) + '分が空いています</div>' +
+              '<button type="button" class="report-check-add" data-chk-gap="' + i + '">追加する</button></div>';
+          });
+          h += '</div>';
+          return h;
+        }
+
+        // 確認リストの件 (open / unstarted) の工程・ワークを追加フォームへ入れる。
+        // 工程は表示ラベルからキーへ戻す (仕上げは枠の区別が付かないため fin1、
+        // どの工程にも当たらない表示名は「その他」の作業名として扱う)。
+        function fillAddFormWorkFields(it) {
+          var key = '';
+          REPORT_ADD_STATIONS.forEach(function (s) { if (s.label === it.station) key = s.key; });
+          if (it.station === '仕上げ') key = 'fin1';
+          addForm.kiban = String(it.kiban || '').replace(/[^0-9]/g, '');
+          if (!key) {
+            addForm.station = 'free';
+            addForm.proc = String(it.station || '');
+            addForm.model = ''; addForm.gata = ''; addForm.kubun = '―';
+            return;
+          }
+          addForm.station = key;
+          addForm.proc = '';
+          if (key === 'refill') { addForm.model = ''; addForm.gata = ''; addForm.kubun = '―'; return; }
+          var sm = splitModel(it.model || '');
+          var fams = ['HD', 'HM', 'WA', 'WD', 'GD', 'WT', 'HS'];
+          addForm.model = fams.indexOf(sm.kishu) >= 0 ? sm.kishu : '';
+          addForm.gata = String(sm.gata || '').replace(/[^0-9]/g, '');
+          addForm.kubun = (it.kubun === 'F' || it.kubun === 'R') ? it.kubun : '―';
+        }
+
+        // open (完了が入っていないワーク): 時刻は「終了だけ」の形にする。
+        // 目安 (後の工程の開始時刻) があれば、終了の初期値として入れる
+        // (送信前に作業者が直せる)。
+        function fillAddFormForOpen(it) {
+          fillAddFormWorkFields(it);
+          addForm.start = '';
+          addForm.end = (it.anchor && it.anchor.time) ? it.anchor.time : '';
+        }
+
+        // unstarted (開始が入っていないワーク): 時刻は「開始だけ」の形にする。
+        // 目安 (前の工程の完了時刻) があれば、開始の初期値として入れる。
+        function fillAddFormForUnstarted(it) {
+          fillAddFormWorkFields(it);
+          addForm.start = (it.anchor && it.anchor.time) ? it.anchor.time : '';
+          addForm.end = '';
+        }
+
         function renderReportCard() {
           var dis = !canWrite ? ' disabled' : '';
           var r = reportData;
@@ -3579,6 +3961,9 @@
             if (r.worker) meta.push('作業者 <strong>' + esc(r.worker) + '</strong>');
             if (r.night) meta.push('<strong>夜勤</strong>');
             if (meta.length) h += '<div class="report-meta">' + meta.join(' ・ ') + '</div>';
+
+            // 確認リストは集計表示の上部へ (締め済みのときは追加できないので出さない)
+            if (!closed) h += renderReportChecks(r);
 
             var rows = r.rows || [];
             if (rows.length) {
@@ -4029,6 +4414,52 @@
               if (field === 'station') render();
             });
           });
+          // 確認リストの「追加する」: 対象を追加フォームへ入れて描き直し、
+          // フォームの位置までスクロールする。
+          function scrollToAddForm() {
+            var form = reportEl.querySelector('.add-form');
+            if (!form) return;
+            try { form.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+            catch (e) { form.scrollIntoView(); }
+          }
+          Array.prototype.forEach.call(reportEl.querySelectorAll('[data-chk-open]'), function (btn) {
+            btn.addEventListener('click', function () {
+              var chk = reportData && reportData.checks;
+              var it = chk && (chk.open || [])[parseInt(btn.getAttribute('data-chk-open'), 10)];
+              if (!it) return;
+              fillAddFormForOpen(it);
+              addStatus = { ok: true, text: it.anchor
+                ? '確認リストから入れました。終了時刻に目安を入れてあります。確認して「追加する」を押してください'
+                : '確認リストから入れました。終了時刻を入れて「追加する」を押してください' };
+              render();
+              scrollToAddForm();
+            });
+          });
+          Array.prototype.forEach.call(reportEl.querySelectorAll('[data-chk-unstarted]'), function (btn) {
+            btn.addEventListener('click', function () {
+              var chk = reportData && reportData.checks;
+              var it = chk && (chk.unstarted || [])[parseInt(btn.getAttribute('data-chk-unstarted'), 10)];
+              if (!it) return;
+              fillAddFormForUnstarted(it);
+              addStatus = { ok: true, text: it.anchor
+                ? '確認リストから入れました。開始時刻に目安を入れてあります。確認して「追加する」を押してください'
+                : '確認リストから入れました。開始時刻を入れて「追加する」を押してください' };
+              render();
+              scrollToAddForm();
+            });
+          });
+          Array.prototype.forEach.call(reportEl.querySelectorAll('[data-chk-gap]'), function (btn) {
+            btn.addEventListener('click', function () {
+              var chk = reportData && reportData.checks;
+              var it = chk && (chk.gaps || [])[parseInt(btn.getAttribute('data-chk-gap'), 10)];
+              if (!it) return;
+              addForm.start = it.start || '';
+              addForm.end = it.end || '';
+              addStatus = { ok: true, text: '確認リストから入れました。工程を選んで「追加する」を押してください' };
+              render();
+              scrollToAddForm();
+            });
+          });
           var addBtn = reportEl.querySelector('[data-rep-add]');
           if (addBtn) {
             addBtn.addEventListener('click', function () {
@@ -4166,103 +4597,92 @@
           return h;
         }
 
-        /* ---------- 塗装ブース 次ワーク設定カード (w=K10 のときだけ) ---------- */
-        function renderPresetCard() {
+        /* ---------- 塗装ブース 次ワーク設定欄 (ブースカード内・w=K10 のときだけ) ---------- */
+        // 独立カードはやめ、ブースが空きのときにブースカードの下部へ小さく出す。
+        // 候補・手入力・設定ボタンの機能は従来カードと同じ (中継の preset を使う)。
+        function renderBoothPresetForm() {
           if (WORKER !== 'K10') return '';
           var booth = stageByCode('booth');
-          var r = parseRow(booth.row);
-          var state = stageState(r);
-          var busy = isBusyKey('booth');
 
-          var h = '<section class="card" style="--stage:#b06ee8;--stage-rgb:176,110,232">';
-          h += '<div class="card-head"><span class="stage-dot" aria-hidden="true"></span><span class="stage-name">塗装ブース 次ワーク設定</span></div>';
+          var h = '<div class="preset-inline">';
+          h += '<div class="cand-label">次ワーク設定</div>';
 
-          if (state === 'working' || state === 'interrupted') {
-            h += '<div class="auto-note">塗装中は設定できません</div>';
-          } else if (state === 'preset') {
-            h += '<div class="cand-label">設定中のワーク</div>';
-            h += '<div class="work-line big">' + esc(workLabel(r)) + (presetSetUnit2 ? ' ＋ ' + esc(workLabel(presetSetUnit2)) + '（セット）' : '') + '</div>';
-            var pClearUi = actUi('booth', 'presetclear', '設定を取り消す');
-            h += '<button type="button" class="btn btn-int' + pClearUi.cls + '" data-p-act="presetclear"' + (pClearUi.dis || (!canWrite ? ' disabled' : '')) + '>' + pClearUi.html + '</button>';
-          } else {
-            // candidates: works completed at 塗装マスキング (booth's predecessor row)
-            var pred = parseRow(booth.pred);
-            var candidate = null;
-            if (pred && (pred.status.indexOf('完了') >= 0 || pred.status.indexOf('終了') >= 0) && (pred.model || pred.kiban)) {
-              candidate = { model: pred.model || '', kubun: pred.kubun || '―', kiban: pred.kiban || '' };
-            }
-            h += '<div class="cand-label">次の候補</div>';
-            if (candidate) {
-              h += '<button type="button" class="cand-chip' + (presetSel ? ' selected' : '') + '" data-p-cand="1" aria-pressed="' + (presetSel ? 'true' : 'false') + '">' + esc(workLabel(candidate)) + '</button>';
-            } else {
-              h += '<div class="cand-none">候補はありません</div>';
-            }
-
-            h += '<div class="manual-label">手入力</div>';
-            h += '<div class="manual-grid">' +
-              '<div><label for="p-model">機種</label>' +
-              '<select id="p-model" data-pmanual="model">' +
-              '<option value="">選択</option>' +
-              ['HD', 'HM', 'WA', 'WD', 'GD'].map(function (m) {
-                return '<option value="' + m + '"' + (presetManual.model === m ? ' selected' : '') + '>' + m + '</option>';
-              }).join('') +
-              '</select></div>' +
-              '<div><label for="p-gata">型式</label>' +
-              '<input id="p-gata" data-pmanual="gata" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="数字" value="' + esc(presetManual.gata || '') + '"></div>' +
-              '<div><label for="p-kubun">区分</label>' +
-              '<select id="p-kubun" data-pmanual="kubun">' +
-              ['F', 'R', '―'].map(function (k) {
-                return '<option value="' + k + '"' + (presetManual.kubun === k ? ' selected' : '') + '>' + k + '</option>';
-              }).join('') +
-              '</select></div>' +
-              '<div><label for="p-kiban">機番</label>' +
-              '<input id="p-kiban" data-pmanual="kiban" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="数字" value="' + esc(presetManual.kiban) + '"></div>' +
-              '</div>';
-
-            // HMセットは2台分まとめて設定できるようにする (開始時に model2 として同梱して送る)
-            if (presetManual.model === 'HM') {
-              h += '<div class="manual-label">手入力（2台目・セット）</div>';
-              h += '<div class="manual-grid">' +
-                '<div><label>機種</label>' +
-                '<select disabled aria-label="2台目の機種"><option>HM</option></select></div>' +
-                '<div><label for="p2-gata">型式</label>' +
-                '<input id="p2-gata" data-pmanual2="gata" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="数字" value="' + esc(presetManual2.gata || '') + '"></div>' +
-                '<div><label for="p2-kubun">区分</label>' +
-                '<select id="p2-kubun" data-pmanual2="kubun">' +
-                ['F', 'R', '―'].map(function (k) {
-                  return '<option value="' + k + '"' + (presetManual2.kubun === k ? ' selected' : '') + '>' + k + '</option>';
-                }).join('') +
-                '</select></div>' +
-                '<div><label for="p2-kiban">機番</label>' +
-                '<input id="p2-kiban" data-pmanual2="kiban" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="数字" value="' + esc(presetManual2.kiban) + '"></div>' +
-                '</div>';
-            }
-
-            var effective = presetSel ? presetSel :
-              (presetManual.model && presetManual.kiban) ? { model: presetManual.model + (presetManual.gata || ''), kubun: presetManual.kubun || '―', kiban: presetManual.kiban } : null;
-            var pUnit2 = null;
-            if (effective && !presetSel && presetManual.model === 'HM' && presetManual2.kiban) {
-              pUnit2 = { model: 'HM' + (presetManual2.gata || ''), kubun: presetManual2.kubun || '―', kiban: presetManual2.kiban };
-            }
-            if (effective) {
-              h += '<div class="selected-note">' + esc(workLabel(effective)) + (pUnit2 ? ' ＋ ' + esc(workLabel(pUnit2)) + '（セット）' : '') + '</div>';
-              var pSetUi = actUi('booth', 'preset', ICONS.spray + '設定する');
-              h += '<button type="button" class="btn btn-start' + pSetUi.cls + '" data-p-act="preset"' + (pSetUi.dis || (!canWrite ? ' disabled' : '')) + '>' + pSetUi.html + '</button>';
-              if (presetSel) h += '<button type="button" class="btn-clear" data-p-clear="1">選択をやめる</button>';
-            } else if (successActive('booth') && successState['booth'].act === 'preset') {
-              // 設定の成功表示中は、選択が消えていても緑のボタンを残して見せる
-              var pSetUi2 = actUi('booth', 'preset', ICONS.spray + '設定する');
-              h += '<button type="button" class="btn btn-start' + pSetUi2.cls + '" data-p-act="preset"' + pSetUi2.dis + '>' + pSetUi2.html + '</button>';
-            }
+          // candidates: works completed at 塗装マスキング (booth's predecessor row)
+          var pred = parseRow(booth.pred);
+          var candidate = null;
+          if (pred && (pred.status.indexOf('完了') >= 0 || pred.status.indexOf('終了') >= 0) && (pred.model || pred.kiban)) {
+            candidate = { model: pred.model || '', kubun: pred.kubun || '―', kiban: pred.kiban || '' };
           }
-          h += '</section>';
+          if (candidate) {
+            h += '<button type="button" class="cand-chip' + (presetSel ? ' selected' : '') + '" data-p-cand="1" aria-pressed="' + (presetSel ? 'true' : 'false') + '">' + esc(workLabel(candidate)) + '</button>';
+          } else {
+            h += '<div class="cand-none">候補はありません</div>';
+          }
+
+          h += '<div class="manual-label">手入力</div>';
+          h += '<div class="manual-grid">' +
+            '<div><label for="p-model">機種</label>' +
+            '<select id="p-model" data-pmanual="model">' +
+            '<option value="">選択</option>' +
+            ['HD', 'HM', 'WA', 'WD', 'GD'].map(function (m) {
+              return '<option value="' + m + '"' + (presetManual.model === m ? ' selected' : '') + '>' + m + '</option>';
+            }).join('') +
+            '</select></div>' +
+            '<div><label for="p-gata">型式</label>' +
+            '<input id="p-gata" data-pmanual="gata" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="数字" value="' + esc(presetManual.gata || '') + '"></div>' +
+            '<div><label for="p-kubun">区分</label>' +
+            '<select id="p-kubun" data-pmanual="kubun">' +
+            ['F', 'R', '―'].map(function (k) {
+              return '<option value="' + k + '"' + (presetManual.kubun === k ? ' selected' : '') + '>' + k + '</option>';
+            }).join('') +
+            '</select></div>' +
+            '<div><label for="p-kiban">機番</label>' +
+            '<input id="p-kiban" data-pmanual="kiban" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="数字" value="' + esc(presetManual.kiban) + '"></div>' +
+            '</div>';
+
+          // HMセットは2台分まとめて設定できるようにする (開始時に model2 として同梱して送る)
+          if (presetManual.model === 'HM') {
+            h += '<div class="manual-label">手入力（2台目・セット）</div>';
+            h += '<div class="manual-grid">' +
+              '<div><label>機種</label>' +
+              '<select disabled aria-label="2台目の機種"><option>HM</option></select></div>' +
+              '<div><label for="p2-gata">型式</label>' +
+              '<input id="p2-gata" data-pmanual2="gata" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="数字" value="' + esc(presetManual2.gata || '') + '"></div>' +
+              '<div><label for="p2-kubun">区分</label>' +
+              '<select id="p2-kubun" data-pmanual2="kubun">' +
+              ['F', 'R', '―'].map(function (k) {
+                return '<option value="' + k + '"' + (presetManual2.kubun === k ? ' selected' : '') + '>' + k + '</option>';
+              }).join('') +
+              '</select></div>' +
+              '<div><label for="p2-kiban">機番</label>' +
+              '<input id="p2-kiban" data-pmanual2="kiban" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="数字" value="' + esc(presetManual2.kiban) + '"></div>' +
+              '</div>';
+          }
+
+          var effective = presetSel ? presetSel :
+            (presetManual.model && presetManual.kiban) ? { model: presetManual.model + (presetManual.gata || ''), kubun: presetManual.kubun || '―', kiban: presetManual.kiban } : null;
+          var pUnit2 = null;
+          if (effective && !presetSel && presetManual.model === 'HM' && presetManual2.kiban) {
+            pUnit2 = { model: 'HM' + (presetManual2.gata || ''), kubun: presetManual2.kubun || '―', kiban: presetManual2.kiban };
+          }
+          if (effective) {
+            h += '<div class="selected-note">' + esc(workLabel(effective)) + (pUnit2 ? ' ＋ ' + esc(workLabel(pUnit2)) + '（セット）' : '') + '</div>';
+            var pSetUi = actUi('booth', 'preset', ICONS.spray + '設定する');
+            h += '<button type="button" class="btn btn-sub btn-start' + pSetUi.cls + '" data-p-act="preset"' + (pSetUi.dis || (!canWrite ? ' disabled' : '')) + '>' + pSetUi.html + '</button>';
+            if (presetSel) h += '<button type="button" class="btn-clear" data-p-clear="1">選択をやめる</button>';
+          } else if (successActive('booth') && successState['booth'].act === 'preset') {
+            // 設定の成功表示中は、選択が消えていても緑のボタンを残して見せる
+            var pSetUi2 = actUi('booth', 'preset', ICONS.spray + '設定する');
+            h += '<button type="button" class="btn btn-sub btn-start' + pSetUi2.cls + '" data-p-act="preset"' + pSetUi2.dis + '>' + pSetUi2.html + '</button>';
+          }
+          h += '</div>';
           return h;
         }
 
-        function bindPresetEvents() {
-          if (!presetEl || WORKER !== 'K10') return;
+        function bindBoothPresetEvents() {
+          if (WORKER !== 'K10') return;
           var booth = stageByCode('booth');
-          var actBtns = presetEl.querySelectorAll('[data-p-act]');
+          var actBtns = cardsEl.querySelectorAll('[data-p-act]');
           Array.prototype.forEach.call(actBtns, function (btn) {
             btn.addEventListener('click', function () {
               var act = btn.getAttribute('data-p-act');
@@ -4281,7 +4701,7 @@
               }
             });
           });
-          var chips = presetEl.querySelectorAll('[data-p-cand]');
+          var chips = cardsEl.querySelectorAll('[data-p-cand]');
           Array.prototype.forEach.call(chips, function (chip) {
             chip.addEventListener('click', function () {
               // トグル: 選択中ならもう一度押してOFFに戻す。
@@ -4292,11 +4712,11 @@
               render();
             });
           });
-          var clears = presetEl.querySelectorAll('[data-p-clear]');
+          var clears = cardsEl.querySelectorAll('[data-p-clear]');
           Array.prototype.forEach.call(clears, function (btn) {
             btn.addEventListener('click', function () { presetSel = null; render(); });
           });
-          var fields = presetEl.querySelectorAll('[data-pmanual]');
+          var fields = cardsEl.querySelectorAll('[data-pmanual]');
           Array.prototype.forEach.call(fields, function (f) {
             var evt = f.tagName === 'SELECT' ? 'change' : 'input';
             f.addEventListener(evt, function () {
@@ -4314,7 +4734,7 @@
             });
           });
           // 手入力 (2台目: HMセット用)。1台目と同じ流儀で扱う。
-          var fields2 = presetEl.querySelectorAll('[data-pmanual2]');
+          var fields2 = cardsEl.querySelectorAll('[data-pmanual2]');
           Array.prototype.forEach.call(fields2, function (f) {
             var evt = f.tagName === 'SELECT' ? 'change' : 'input';
             f.addEventListener(evt, function () {
@@ -4339,18 +4759,17 @@
         }
 
         function bindCardEvents() {
-          // 音声入力ボタン (マスキング / 搭載): トグル式。聞き取り中にもう一度
-          // 押すと認識を止めて即座に通常状態へ戻す (onend の到着を待たない)。
-          var vbtns = cardsEl.querySelectorAll('[data-voice]');
-          Array.prototype.forEach.call(vbtns, function (btn) {
+          // ブースカード内の次ワーク設定欄 (K10のみ) のボタン・入力欄
+          bindBoothPresetEvents();
+          // 共同作業者のトグル・チップ (v26)
+          bindCoPickerEvents(cardsEl);
+          // 乾燥炉カード: 手入力フォームの開閉トグル (開閉状態は再描画をまたいで保持)
+          var autoToggles = cardsEl.querySelectorAll('[data-auto-toggle]');
+          Array.prototype.forEach.call(autoToggles, function (btn) {
             btn.addEventListener('click', function () {
-              var stage = stageByCode(btn.getAttribute('data-voice'));
-              if (!stage) return;
-              if (voiceListeningStage || voiceRec) {
-                stopVoiceInput();
-                return;
-              }
-              startVoiceInput(stage);
+              var code = btn.getAttribute('data-auto-toggle');
+              autoFormOpen[code] = !autoFormOpen[code];
+              render();
             });
           });
           // action buttons
@@ -4362,8 +4781,9 @@
               if (!stage) return;
               if (act === 'start') {
                 var rowNow = parseRow(stage.row);
-                if (rowNow && stageState(rowNow) === 'preset') {
-                  // 設定済み: send the preset work values to the relay unchanged
+                if (rowNow && (stageState(rowNow) === 'preset' || stageState(rowNow) === 'premove')) {
+                  // 設定済み・移動待ち: send the preset work values to the relay unchanged
+                  // (移動待ちからでも開始できる。「移動した」を押していなくても流れは止まらない)
                   var presetWork = { model: rowNow.model || '', kubun: rowNow.kubun || '', kiban: rowNow.kiban || '' };
                   // HMセットで設定されていた場合は、2台目を同じ送信に model2 として
                   // 同梱して開始し、以後の完了・中断・再開・取消でも同梱できるよう
@@ -4393,16 +4813,50 @@
                   }
                   if (unit2) activeUnit2[stage.code] = unit2;
                   else delete activeUnit2[stage.code];
-                  callRelay(stage, 'start', work, null, unit2);
+                  // 改造は複数台同時なので、取り消しを直前の操作のワークへ送れるよう保持する
+                  if (stage.code === 'mod') modLastWork = { model: work.model || '', kubun: work.kubun || '―', kiban: work.kiban || '' };
+                  // 共同作業者 (v26): 選択があれば開始にだけ w2 として付ける
+                  var w2 = (coWorkers[stage.code] || []).join(',');
+                  callRelay(stage, 'start', work, null, unit2, w2 || null);
                 }
               } else {
                 var r = parseRow(stage.row);
                 var w = r ? { model: r.model || '', kubun: r.kubun || '', kiban: r.kiban || '' } : null;
+                // 改造はボード行に代表1台しか出ないため、取り消しはボード行ではなく
+                // 直前の操作のワーク (modLastWork) に対して送る。
+                if (stage.code === 'mod' && act === 'undo' && modLastWork) w = modLastWork;
                 // セット作業中は、完了・中断・再開・修正・取消でも保持中の2台目を
                 // 同じ送信に model2 として同梱する。ボードの行から読めるのは
                 // 1台目だけなので、2台目は開始時に保持したものを使う。
                 callRelay(stage, act, w, null, activeUnit2[stage.code] || null);
               }
+            });
+          });
+          // エアブローカード: 完了ワークをそのまま塗装マスキングで開始する
+          // 「つなぎ」ボタン。送信は塗装マスキングカードの開始と完全に同じ
+          // (callRelay で st=pmask&act=start、そのワークの機種・区分・機番)。
+          // ワークはクリック時点のシート行から判定し直す (古い表示のまま送らない)。
+          var chainBtns = cardsEl.querySelectorAll('[data-chain-start]');
+          Array.prototype.forEach.call(chainBtns, function (btn) {
+            btn.addEventListener('click', function () {
+              var pmStage = stageByCode(btn.getAttribute('data-chain-start'));
+              var airStage = stageByCode('air');
+              if (!pmStage || !airStage) return;
+              var w = airChainWork(parseRow(airStage.row));
+              if (!w) return;
+              callRelay(pmStage, 'start', w);
+            });
+          });
+          // 改造カード: ワークごとの完了ボタン (中継リストのそのワークを完了にする)
+          var modDoneBtns = cardsEl.querySelectorAll('[data-mod-done]');
+          Array.prototype.forEach.call(modDoneBtns, function (btn) {
+            btn.addEventListener('click', function () {
+              var stage = stageByCode('mod');
+              var w = (modWorks && modWorks[parseInt(btn.getAttribute('data-mod-done'), 10) || 0]) || null;
+              if (!stage || !w) return;
+              var work = { model: w.model || '', kubun: w.kubun || '―', kiban: w.kiban || '' };
+              modLastWork = work;
+              callRelay(stage, 'done', work, modWorkKey(w));
             });
           });
           // 搭載カード: 作業の種類チップ (搭載 / 台車移動・ワーク移動)
@@ -4504,28 +4958,31 @@
         document.getElementById('refreshBtn').addEventListener('click', function () {
           loadSheet();
           loadBringTabs();
-        });
-
-        // 音声入力の確認モーダル: 送信 / 候補から選ぶ・直す / やめる
-        document.getElementById('voiceSendBtn').addEventListener('click', confirmVoiceSend);
-        document.getElementById('voiceEditBtn').addEventListener('click', function () {
-          voiceEditOpen = !voiceEditOpen;
-          renderVoiceModal();
-        });
-        document.getElementById('voiceCancelBtn').addEventListener('click', closeVoiceModal);
-        document.getElementById('voiceModal').addEventListener('click', function (ev) {
-          if (ev.target === this) closeVoiceModal();
+          loadModWorks();
+          loadNotes();
+          loadLeadMsgs();
         });
 
         render();
         loadSheet();
         loadBringTabs();
+        loadModWorks();
+        loadNotes();
+        loadLeadMsgs();
         setInterval(function () {
           loadSheet();
           loadBringTabs();
+          loadModWorks();
+          loadNotes();
+          loadLeadMsgs();
         }, 45000);
         // tick every 30s: expire undo buttons and refresh elapsed/progress display
-        setInterval(function () { if (sheetRows) render(); }, 30000);
+        setInterval(function () {
+          if (!sheetRows) return;
+          // text input / textarea に入力中は再描画しない (次回周期で更新される)
+          if (isTextEditing()) return;
+          render();
+        }, 30000);
       })();
     </script>
   </body>
