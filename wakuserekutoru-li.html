@@ -1009,6 +1009,8 @@
         var freeNameNew = '';            // 自由記録: 候補の追加欄に入力中の文字
         var freeManual = { model: '', gata: '', kubun: '―', kiban: '' }; // 自由記録: 手入力
         var queueManual = { model: '', gata: '', kubun: '―', kiban: '' }; // 事前登録: 手入力
+        var queueManual2 = { gata: '', kubun: 'R', kiban: '' }; // 事前登録: 2台目 (HMセット)
+        var pendingQueueUnit2 = null; // 登録ボタンで1台目を送った後に続けて送る2台目
         var bringReq = null;         // 持ってきてほしい: 今日の依頼 (null=読み込み中 / 'missing'=タブなし / 配列)
         var bringYard = null;        // 持ってきてほしい: ストックヤードで待っているワーク (同上)
         var bringForm = { model: '', gata: '', kubun: '―', kiban: '', time: '', memo: '' }; // 持ってきてほしい: 登録フォームの入力値 (工程カードの手入力と同じ形: 機種+型式+区分+機番)
@@ -2265,6 +2267,16 @@
           }
           var sel = selections[stage.code];
           var man = manual[stage.code] || { model: '', gata: '', kubun: '―', kiban: '' };
+          // v29: 搭載カードで完了直後 (excludeWork あり) に候補が1件だけのときは、
+          // その候補を自動で選択済みにして開始ボタンを最初から出す (相方の開始
+          // ボタンを探す手間を無くす)。手入力の途中では邪魔しない。
+          // 作業の種類も「搭載」に戻す (台車移動のままだと移動の記録になるため)。
+          if (stage.code === 'load' && excludeWork && !sel && cands.length === 1 &&
+              !(man.model || man.gata || man.kiban)) {
+            sel = { model: cands[0].model || '', kubun: cands[0].kubun || '―', kiban: cands[0].kiban || '', source: 'cand' };
+            selections[stage.code] = sel;
+            loadKind = 'load';
+          }
 
           // candType 'none' の工程 (改造など独立作業) は他工程からの候補を出さず、手入力だけにする
           var h = '';
@@ -2285,7 +2297,7 @@
             '<div><label for="m-model-' + stage.code + '">機種</label>' +
             '<select id="m-model-' + stage.code + '" data-manual="' + stage.code + '" data-field="model">' +
             '<option value="">選択</option>' +
-            ['HD', 'HM', 'WA', 'WD', 'GD'].map(function (m) {
+            ['HD', 'HM', 'WA', 'WD', 'GD', 'WT', 'HS'].map(function (m) {
               return '<option value="' + m + '"' + (man.model === m ? ' selected' : '') + '>' + m + '</option>';
             }).join('') +
             '</select></div>' +
@@ -2301,12 +2313,12 @@
             '<input id="m-kiban-' + stage.code + '" data-manual="' + stage.code + '" data-field="kiban" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="数字" value="' + esc(man.kiban) + '"></div>' +
             '</div>';
 
-          // HMのセット塗装は2台で1組 (例: HM300 F + HM400 R)。
-          // 機種にHMを選んだときだけ2台目の入力欄を出し、開始から取消までの
-          // 全ての送信に2台目を model2 として同梱して1回で送る。
-          // 例外: 搭載で「台車移動・ワーク移動」を選んだときは出さない
-          // (移動の記録は1台目に対して1回だけ残す。その他作業で二重に数えないため)。
-          if (man.model === 'HM' && !(stage.code === 'load' && loadKind === 'move')) {
+          // 2台目の入力欄は、台車ごと記録する工程 (エアブロー・塗装マスキング・
+          // 塗装ブース) でだけ出す。マスキング・搭載・仕上げ・サブ組立は1台ずつ
+          // 個別記録するルール (2026-12-13) なので、セット開始はしない。
+          // 台車ごと工程では開始から取消までの全ての送信に2台目を model2 として
+          // 同梱して1回で送る。
+          if (man.model === 'HM' && (stage.code === 'air' || stage.code === 'pmask' || stage.code === 'booth')) {
             if (!manual2[stage.code]) manual2[stage.code] = { gata: '', kubun: (man.kubun === 'R' ? 'F' : 'R'), kiban: '' };
             var man2v = manual2[stage.code];
             h += '<div class="manual-label">手入力（2台目・セット）</div>';
@@ -2340,7 +2352,7 @@
 
           // 2台目: 手入力で機番まで入っていればセットの2台目として扱う
           var unit2 = null;
-          if (effective && effective.source === 'manual' && man.model === 'HM') {
+          if (effective && effective.source === 'manual' && man.model === 'HM' && (stage.code === 'air' || stage.code === 'pmask' || stage.code === 'booth')) {
             var man2u = manual2[stage.code] || { gata: '', kubun: 'R', kiban: '' };
             if (man2u.kiban) unit2 = { model: 'HM' + (man2u.gata || ''), kubun: man2u.kubun || '―', kiban: man2u.kiban };
           }
@@ -2922,7 +2934,7 @@
             '<div><label for="q-model">機種</label>' +
             '<select id="q-model" data-qmanual="model">' +
             '<option value="">選択</option>' +
-            ['HD', 'HM', 'WA', 'WD', 'GD'].map(function (m) {
+            ['HD', 'HM', 'WA', 'WD', 'GD', 'WT', 'HS'].map(function (m) {
               return '<option value="' + m + '"' + (man.model === m ? ' selected' : '') + '>' + m + '</option>';
             }).join('') +
             '</select></div>' +
@@ -2938,8 +2950,30 @@
             '<input id="q-kiban" data-qmanual="kiban" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="数字" value="' + esc(man.kiban) + '"></div>' +
             '</div>';
 
+          // v29: HMセットは2台分まとめて登録できるようにする。搭載順は
+          // マスキング・搭載 (個別記録) の入口なので、F・R両方を載せる。
+          if (man.model === 'HM') {
+            if (queueManual2.kubun === man.kubun) queueManual2.kubun = (man.kubun === 'R' ? 'F' : 'R');
+            h += '<div class="manual-label">追加する（2台目・セット）</div>';
+            h += '<div class="manual-grid">' +
+              '<div><label>機種</label>' +
+              '<select disabled aria-label="2台目の機種"><option>HM</option></select></div>' +
+              '<div><label for="q2-gata">型式</label>' +
+              '<input id="q2-gata" data-qmanual2="gata" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="数字" value="' + esc(queueManual2.gata || '') + '"></div>' +
+              '<div><label for="q2-kubun">区分</label>' +
+              '<select id="q2-kubun" data-qmanual2="kubun">' +
+              ['F', 'R', '―'].map(function (k) {
+                return '<option value="' + k + '"' + (queueManual2.kubun === k ? ' selected' : '') + '>' + k + '</option>';
+              }).join('') +
+              '</select></div>' +
+              '<div><label for="q2-kiban">機番</label>' +
+              '<input id="q2-kiban" data-qmanual2="kiban" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="数字" value="' + esc(queueManual2.kiban) + '"></div>' +
+              '</div>';
+          }
+
           var addUi = actUi('queue', 'add', ICONS.hook + '登録する');
-          var canAdd = !!(man.model && man.kiban) && !full;
+          var needQ = (man.model === 'HM' && queueManual2.kiban) ? 2 : 1;
+          var canAdd = !!(man.model && man.kiban) && (list.length + needQ <= QUEUE_MAX);
           h += '<button type="button" class="btn btn-start' + addUi.cls + '" data-q-act="add"' + (addUi.dis || dis || (canAdd ? '' : ' disabled')) + '>' + addUi.html + '</button>';
           h += '</section>';
           return h;
@@ -2966,7 +3000,16 @@
               sending[key] = false;
               delete pendingAct[key];
               if (resp && resp.ok) {
-                if (act === 'add') queueManual = { model: '', gata: '', kubun: '―', kiban: '' };
+                if (act === 'add') {
+                  queueManual = { model: '', gata: '', kubun: '―', kiban: '' };
+                  queueManual2 = { gata: '', kubun: 'R', kiban: '' };
+                  // v29: セットの2台目が控えていれば続けて登録する
+                  if (pendingQueueUnit2) {
+                    var u2q = pendingQueueUnit2;
+                    pendingQueueUnit2 = null;
+                    callQueueRelay('add', u2q, 'queue');
+                  }
+                }
                 vibrate('success');
                 flashSuccess('queue');
                 showToast((act === 'add' ? '✓ 登録しました ' : '✓ 削除しました ') + (resp.time || nowHHMM()), false);
@@ -3019,11 +3062,31 @@
           Array.prototype.forEach.call(addBtns, function (btn) {
             btn.addEventListener('click', function () {
               if (!queueManual.model || !queueManual.kiban) return;
+              pendingQueueUnit2 = (queueManual.model === 'HM' && queueManual2.kiban)
+                ? { model: 'HM' + (queueManual2.gata || queueManual.gata || ''), kubun: queueManual2.kubun || '―', kiban: queueManual2.kiban }
+                : null;
               callQueueRelay('add', {
                 model: queueManual.model + (queueManual.gata || ''),
                 kubun: queueManual.kubun || '―',
                 kiban: queueManual.kiban
               }, 'queue');
+            });
+          });
+          // 2台目フィールド: 1台目と同じ扱い
+          var fields2 = queueEl.querySelectorAll('[data-qmanual2]');
+          Array.prototype.forEach.call(fields2, function (f) {
+            var evt = f.tagName === 'SELECT' ? 'change' : 'input';
+            f.addEventListener(evt, function () {
+              var field = f.getAttribute('data-qmanual2');
+              queueManual2[field] = f.value.trim();
+              if (field === 'kiban' || field === 'gata') queueManual2[field] = f.value.replace(/[^0-9]/g, '');
+              if (f.tagName === 'SELECT' || (field === 'kiban' && queueManual2[field].length >= 4) || (field === 'gata' && queueManual2[field].length >= 3)) {
+                render();
+                if (field === 'kiban' || field === 'gata') {
+                  var el2 = document.getElementById(field === 'kiban' ? 'q2-kiban' : 'q2-gata');
+                  if (el2) { el2.focus(); el2.setSelectionRange(el2.value.length, el2.value.length); }
+                }
+              }
             });
           });
           // 手入力フィールド: 既存フォームと同じく、確定タイミングでのみ再描画してフォーカスを保つ
@@ -4624,7 +4687,7 @@
             '<div><label for="p-model">機種</label>' +
             '<select id="p-model" data-pmanual="model">' +
             '<option value="">選択</option>' +
-            ['HD', 'HM', 'WA', 'WD', 'GD'].map(function (m) {
+            ['HD', 'HM', 'WA', 'WD', 'GD', 'WT', 'HS'].map(function (m) {
               return '<option value="' + m + '"' + (presetManual.model === m ? ' selected' : '') + '>' + m + '</option>';
             }).join('') +
             '</select></div>' +
@@ -4807,7 +4870,7 @@
                   // 以後の完了・中断・再開・取消でも同じ2台目を同梱できるよう、
                   // 作業中の2台目として保持しておく。2台目が無ければ保持を消す。
                   var unit2 = null;
-                  if (!(sel && sel.source === 'cand') && man.model === 'HM') {
+                  if (!(sel && sel.source === 'cand') && man.model === 'HM' && (stage.code === 'air' || stage.code === 'pmask' || stage.code === 'booth')) {
                     var man2s = manual2[stage.code] || {};
                     if (man2s.kiban) unit2 = { model: 'HM' + (man2s.gata || ''), kubun: man2s.kubun || '―', kiban: man2s.kiban };
                   }
@@ -4899,6 +4962,8 @@
                 delete selections[stage.code];
               } else {
                 selections[stage.code] = { model: cand.model || '', kubun: cand.kubun || '―', kiban: cand.kiban || '', source: 'cand' };
+                // v29: 搭載カードで候補を選んだら作業の種類は「搭載」に戻す
+                if (stage.code === 'load') loadKind = 'load';
               }
               render();
             });
