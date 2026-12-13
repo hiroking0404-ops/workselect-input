@@ -1,0 +1,712 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
+<title>大型班専用表示ページ</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&family=IBM+Plex+Mono:wght@600;700&display=swap" rel="stylesheet">
+<style>
+  body{ padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)); }
+  :root{
+    --bg:#eef2f6; --surface:#ffffff; --surface2:#f4f8fb; --ink:#0d1b2a; --muted:#5b6b7d; --line:#d5dee8;
+    --navy:#0d2f52; --navy2:#12406e;
+    --cyan:#0891b2; --cyan-dark:#0e7490; --cyan-bg:#e0f5fb;
+    --orange:#ea580c; --orange-bg:#ffedd5;
+    --blue:#1d6fe0; --blue-bg:#e3eefc;
+    --yellow:#a16207; --yellow-bg:#fef3c7; --yellow-dot:#eab308;
+    --red:#b91c1c; --red-bg:#fee2e2;
+    --radius:16px;
+    --shadow:0 1px 3px rgba(13,27,42,.08),0 8px 24px rgba(13,27,42,.06);
+  }
+  @media (prefers-color-scheme:dark){
+    :root{ --bg:#0a121c; --surface:#14222f; --surface2:#1a2c3d; --ink:#edf3f9; --muted:#93a7ba; --line:#2b4057;
+      --cyan-bg:#0b3547; --orange-bg:#42230a; --blue-bg:#152f52; --yellow-bg:#3a2f08; --red-bg:#3d1717; --shadow:none; }
+  }
+  *{box-sizing:border-box}
+  [hidden]{ display:none !important; }
+  html{ -webkit-text-size-adjust:100%; }
+  body{ margin:0; background:var(--bg); color:var(--ink); font-family:"Noto Sans JP",system-ui,-apple-system,"Hiragino Kaku Gothic ProN",sans-serif; line-height:1.5; }
+  .mono{ font-family:"IBM Plex Mono",ui-monospace,monospace; font-variant-numeric:tabular-nums; letter-spacing:.02em; }
+
+  /* ===== Header ===== */
+  header{ background:linear-gradient(135deg,var(--navy) 0%,var(--navy2) 100%); color:#fff; border-bottom:4px solid var(--cyan); }
+  .header-in{ max-width:1180px; margin:0 auto; padding:18px 18px 16px; display:flex; align-items:flex-start; gap:16px; flex-wrap:wrap; }
+  .header-in h1{ margin:0; font-size:clamp(24px,4.5vw,34px); font-weight:900; letter-spacing:.02em; line-height:1.2; }
+  .header-in .sub{ font-size:14px; color:#bcd6ee; margin-top:3px; font-weight:500; }
+  .clock{ margin-left:auto; text-align:right; }
+  .clock .date{ font-size:15px; color:#bcd6ee; font-weight:700; }
+  .clock .time{ font-size:34px; font-weight:700; line-height:1.1; }
+  .clock .updated{ font-size:13px; color:#bcd6ee; font-weight:600; margin-top:2px; }
+  .clock .updated b{ color:#fff; }
+  .live-chip{ display:inline-flex; align-items:center; gap:6px; background:rgba(255,255,255,.14); color:#dff3fb; font-size:12.5px; font-weight:800; padding:5px 11px; border-radius:999px; margin-top:8px; }
+  .live-chip i{ width:9px;height:9px;border-radius:50%;background:#22d3ee; display:inline-block; }
+  .live-chip.stale{ color:#fde68a; } .live-chip.stale i{ background:var(--yellow-dot); }
+
+  main{ max-width:1180px; margin:0 auto; padding:16px 14px 28px; display:flex; flex-direction:column; gap:16px; }
+
+  section.card{ background:var(--surface); border:1px solid var(--line); border-radius:var(--radius); box-shadow:var(--shadow); overflow:hidden; }
+  .card-head{ display:flex; align-items:center; gap:10px; padding:14px 16px 10px; }
+  .card-head h2{ margin:0; font-size:clamp(19px,3vw,23px); font-weight:900; letter-spacing:.01em; }
+  .card-head .hint{ margin-left:auto; font-size:13px; color:var(--muted); font-weight:600; text-align:right; }
+  .num-badge{ width:32px;height:32px; flex:0 0 32px; border-radius:9px; background:var(--navy); color:#fff; display:grid; place-items:center; font-weight:900; font-size:16px; }
+  @media (prefers-color-scheme:dark){ .num-badge{ background:#2b4a6e; } }
+  .card-body{ padding:4px 16px 18px; }
+  .preparing{ text-align:center; padding:26px 12px; color:var(--muted); font-weight:800; font-size:17px; border:1.5px dashed var(--line); border-radius:12px; }
+  .empty-state{ text-align:center; padding:24px 10px; color:var(--muted); font-weight:700; font-size:16px; border:1.5px dashed var(--line); border-radius:12px; }
+
+  /* ===== Signal ===== */
+  .signal-wrap{ display:grid; grid-template-columns:1fr; gap:14px; }
+  @media(min-width:760px){ .signal-wrap{ grid-template-columns:1.05fr 1fr; align-items:stretch; } }
+  .signal-box{ border-radius:14px; padding:18px; display:flex; gap:16px; align-items:center; border:3px solid transparent; }
+  .signal-box.cyan{ background:var(--cyan-bg); border-color:var(--cyan); }
+  .signal-box.yellow{ background:var(--yellow-bg); border-color:var(--yellow-dot); }
+  .signal-box.red{ background:var(--red-bg); border-color:var(--red); }
+  .signal-dot{ width:72px;height:72px; flex:0 0 72px; border-radius:50%; display:grid; place-items:center; color:#fff; font-weight:900; font-size:26px; box-shadow:inset 0 -6px 12px rgba(0,0,0,.18), 0 4px 14px rgba(0,0,0,.18); }
+  .cyan .signal-dot{ background:var(--cyan); }
+  .yellow .signal-dot{ background:var(--yellow-dot); color:#3a2a00; } .red .signal-dot{ background:var(--red); }
+  .signal-main{ font-size:clamp(21px,3.4vw,27px); font-weight:900; line-height:1.35; }
+  .signal-extra{ font-size:clamp(16px,2.6vw,20px); font-weight:900; color:var(--orange); margin-top:4px; }
+  .signal-sub{ font-size:15px; font-weight:700; color:var(--ink); opacity:.85; margin-top:6px; }
+
+  .yard-grid{ display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .zone{ border:2px solid var(--line); background:var(--surface2); border-radius:12px; padding:12px 12px 10px; min-height:96px; }
+  .zone .z-no{ font-size:22px; font-weight:900; line-height:1; color:var(--cyan-dark); }
+  @media (prefers-color-scheme:dark){ .zone .z-no{ color:#67e8f9; } }
+  .zone .z-work{ margin-top:8px; }
+  .zone .z-machine{ font-size:21px; font-weight:900; line-height:1.25; word-break:break-all; }
+  .zone .z-meta{ font-size:14.5px; color:var(--muted); font-weight:700; }
+  .zone.empty{ border-style:dashed; }
+  .zone.empty .z-empty{ font-size:18px; font-weight:800; color:var(--muted); margin-top:8px; }
+  .zone.filled{ background:var(--surface); border-color:var(--navy); }
+  @media (prefers-color-scheme:dark){ .zone.filled{ border-color:#5b7ea6; } }
+  .yard-nozone{ margin-top:10px; font-size:14.5px; font-weight:700; color:var(--muted); }
+  .yard-nozone b{ color:var(--ink); }
+
+  /* ===== Lists ===== */
+  .two-col{ display:grid; grid-template-columns:1fr; gap:16px; }
+  @media(min-width:900px){ .two-col{ grid-template-columns:1fr 1fr; align-items:start; } }
+
+  .req-list{ display:flex; flex-direction:column; gap:12px; }
+  .req{ display:flex; align-items:center; gap:14px; border:1.5px solid var(--line); border-radius:12px; padding:14px 16px; background:var(--surface); flex-wrap:wrap; }
+  .req-time{ flex:0 0 auto; text-align:center; background:var(--navy); color:#fff; border-radius:10px; padding:9px 12px; min-width:96px; }
+  .req-time .t{ font-size:27px; font-weight:700; line-height:1.1; } .req-time .l{ font-size:11px; font-weight:700; opacity:.85; letter-spacing:.06em; }
+  .req-main{ min-width:0; flex:1 1 auto; }
+  .req-machine{ font-size:clamp(23px,3.6vw,29px); font-weight:900; line-height:1.2; word-break:break-all; }
+  .req-machine .sec{ font-size:.62em; font-weight:900; color:var(--cyan-dark); margin-left:8px; white-space:nowrap; }
+  @media (prefers-color-scheme:dark){ .req-machine .sec{ color:#67e8f9; } }
+  .req-num{ font-size:17px; color:var(--muted); font-weight:700; }
+  .tag-change{ flex:0 0 auto; font-size:15px; font-weight:900; padding:8px 12px; border-radius:999px; white-space:nowrap; background:var(--orange-bg); color:var(--orange); border:2px solid var(--orange); }
+  .req.change{ border-color:var(--orange); }
+  .ack-wrap{ flex:0 0 auto; margin-left:auto; display:flex; flex-direction:column; align-items:flex-end; gap:6px; }
+  .ack-btn{ font-family:inherit; font-size:22px; font-weight:900; letter-spacing:.04em; color:#fff; background:var(--cyan-dark); border:0; border-radius:12px; padding:15px 30px; cursor:pointer; box-shadow:0 3px 10px rgba(14,116,144,.35); white-space:nowrap; }
+  .ack-btn:hover:not(:disabled){ background:var(--cyan); }
+  .ack-btn:active:not(:disabled){ transform:translateY(1px); }
+  .ack-btn:disabled{ opacity:.55; cursor:default; box-shadow:none; }
+  .ack-done{ font-size:20px; font-weight:900; color:var(--cyan-dark); background:var(--cyan-bg); border:2.5px solid var(--cyan); border-radius:12px; padding:13px 18px; white-space:nowrap; }
+  @media (prefers-color-scheme:dark){ .ack-done{ color:#a5f3fc; } }
+  .ack-error{ font-size:14px; font-weight:800; color:var(--red); }
+  .req-notes{ margin-top:14px; display:flex; flex-direction:column; gap:6px; }
+  .req-notes p{ margin:0; font-size:14.5px; font-weight:600; color:var(--muted); }
+  .req-notes p b{ color:var(--ink); }
+
+  .order-list{ display:flex; flex-direction:column; }
+  .order-item{ display:flex; align-items:center; gap:14px; padding:13px 2px; border-bottom:1px solid var(--line); }
+  .order-item:last-child{ border-bottom:0; }
+  .order-no{ width:42px;height:42px; flex:0 0 42px; border-radius:50%; background:var(--cyan); color:#fff; display:grid; place-items:center; font-weight:900; font-size:20px; }
+  .order-item:first-child .order-no{ background:var(--navy); box-shadow:0 0 0 5px var(--cyan-bg); }
+  .order-machine{ font-size:clamp(21px,3.2vw,26px); font-weight:900; line-height:1.2; word-break:break-all; }
+  .order-machine .sec{ font-size:.62em; font-weight:900; color:var(--cyan-dark); margin-left:8px; white-space:nowrap; }
+  @media (prefers-color-scheme:dark){ .order-machine .sec{ color:#67e8f9; } }
+  .order-num{ font-size:15.5px; color:var(--muted); font-weight:700; }
+  .order-next{ margin-left:auto; font-size:12.5px; font-weight:900; color:var(--cyan-dark); background:var(--cyan-bg); padding:6px 10px; border-radius:999px; white-space:nowrap; }
+  @media (prefers-color-scheme:dark){ .order-next{ color:#a5f3fc; } }
+  .order-state{ margin-left:auto; font-size:13px; font-weight:800; color:var(--muted); white-space:nowrap; }
+  .order-next + .order-state{ margin-left:0; }
+
+  /* ===== Memo ===== */
+  .memo-list{ display:flex; flex-direction:column; gap:10px; }
+  .memo{ display:flex; gap:12px; background:var(--surface2); border:1px solid var(--line); border-radius:12px; padding:13px 15px; flex-wrap:wrap; align-items:flex-start; }
+  .memo-work{ flex:0 0 auto; background:var(--navy); color:#fff; border-radius:9px; padding:7px 11px; font-weight:900; font-size:16px; line-height:1.3; }
+  .memo-work .no{ display:block; font-size:12.5px; font-weight:700; opacity:.85; }
+  .memo-text{ font-size:17px; font-weight:600; white-space:pre-wrap; word-break:break-word; flex:1 1 200px; padding-top:3px; }
+
+  footer{ max-width:1180px; margin:0 auto; padding:0 18px 12px; color:var(--muted); font-size:13px; font-weight:600; }
+  :focus-visible{ outline:3px solid var(--cyan); outline-offset:2px; }
+  @media (prefers-reduced-motion:reduce){ *{ transition:none !important; } }
+</style>
+</head>
+<body>
+<header>
+  <div class="header-in">
+    <div>
+      <h1>大型班 表示ボード</h1>
+      <div class="sub">大型溶接班のみなさんへ — 塗装班からの搬入希望と搭載順</div>
+      <span class="live-chip" id="liveChip"><i></i><span id="liveLabel">シート連動中</span></span>
+    </div>
+    <div class="clock" aria-label="現在日時と最終更新">
+      <div class="date" id="clockDate">—</div>
+      <div class="time mono" id="clockTime">--:--</div>
+      <div class="updated">最終更新 <b class="mono" id="lastUpdated">—</b>（45秒ごとに自動更新）</div>
+    </div>
+  </div>
+</header>
+
+<main>
+  <!-- 1. ストックヤード -->
+  <section class="card" aria-labelledby="h-yard">
+    <div class="card-head">
+      <span class="num-badge">1</span><h2 id="h-yard">ストックヤード混雑状況</h2>
+      <span class="hint" id="yardDate"></span>
+    </div>
+    <div class="card-body">
+      <div class="preparing" id="yardPreparing">準備中</div>
+      <div class="signal-wrap" id="yardBody" hidden>
+        <div class="signal-box cyan" id="signalBox" role="status" aria-live="polite">
+          <div class="signal-dot" id="signalDot">青</div>
+          <div>
+            <div class="signal-main" id="signalMain">読み込み中…</div>
+            <div class="signal-extra" id="signalExtra" hidden>直載せできる場合のみ搬送してください</div>
+            <div class="signal-sub" id="signalSub"></div>
+          </div>
+        </div>
+        <div>
+          <div class="yard-grid" id="yardGrid"></div>
+          <p class="yard-nozone" id="yardNoZone" hidden></p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="two-col">
+    <!-- 2. 搬入希望 -->
+    <section class="card" aria-labelledby="h-req">
+      <div class="card-head">
+        <span class="num-badge">2</span><h2 id="h-req">搬入希望</h2>
+        <span class="hint" id="reqCount"></span>
+      </div>
+      <div class="card-body">
+        <div class="preparing" id="reqPreparing">準備中</div>
+        <div id="reqBody" hidden>
+          <div class="req-list" id="reqList"></div>
+          <div class="req-notes">
+            <p>※ 内容を確認したら、各行の<b>「了解」ボタン</b>を押してください。塗装班の入力ページ（大型ワーク搬入タブ）に伝わります。</p>
+            <p>※ <b>希望時刻は目安です</b>。現場の状況で前後することがあります。</p>
+            <p>※ <b>青信号はヤードへの持込ができる</b>意味で、ショット台車への直載せができる意味ではありません。</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. 搭載順 -->
+    <section class="card" aria-labelledby="h-order">
+      <div class="card-head">
+        <span class="num-badge">3</span><h2 id="h-order">ショットブラスト搭載順</h2>
+        <span class="hint">搬入ワークのみ</span>
+      </div>
+      <div class="card-body">
+        <div class="preparing" id="orderPreparing">準備中</div>
+        <div class="order-list" id="orderList" hidden></div>
+      </div>
+    </section>
+  </div>
+
+  <!-- 4. メモ・連絡 -->
+  <section class="card" aria-labelledby="h-memo">
+    <div class="card-head">
+      <span class="num-badge">4</span><h2 id="h-memo">メモ・連絡欄</h2>
+      <span class="hint">持込依頼のメモ</span>
+    </div>
+    <div class="card-body">
+      <div class="preparing" id="memoPreparing">準備中</div>
+      <div class="memo-list" id="memoList" hidden></div>
+    </div>
+  </section>
+</main>
+
+<footer>大型班専用表示ページ — 搬入希望／搭載順／ストックヤード／連絡欄を表示しています（操作できるのは搬入希望の「了解」ボタンだけです）</footer>
+
+<script>
+(function(){
+  "use strict";
+  /* 表示用シートを、ワクミル表示ページと同じ gviz＋JSONP 方式で読む（45秒ごと自動更新） */
+  var SHEET_ID = "19ynCLcdM9WL8l0aKGczvLkvKMCwSfsdZoKNu2v3ENo0";
+  var BASE = "https://docs.google.com/spreadsheets/d/" + SHEET_ID + "/gviz/tq?headers=0&sheet=";
+  var REFRESH_MS = 45000;
+
+  var $ = function(id){ return document.getElementById(id); };
+  function pad2(n){ return (n < 10 ? "0" : "") + n; }
+  function esc(s){
+    return String(s == null ? "" : s).replace(/[&<>"']/g, function(c){
+      return { "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c];
+    });
+  }
+
+  /* ---- gviz セル読み取り（既存の表示ページと同じ規則） ---- */
+  function cellRaw(row, i){ if (!row || !row.c) return null; return row.c[i] || null; }
+  function cellStr(row, i){
+    var c = cellRaw(row, i);
+    if (!c) return "";
+    var v = c.v;
+    if (Array.isArray(v)) return pad2(v[0]) + ":" + pad2(v[1] || 0); /* timeofday */
+    if (typeof v === "string"){
+      var dm = /^Date\(\d+,\d+,\d+,(\d+),(\d+)/.exec(v);
+      if (dm) return pad2(parseInt(dm[1], 10)) + ":" + pad2(parseInt(dm[2], 10));
+    }
+    if (c.f != null && String(c.f).trim() !== "") return String(c.f).trim();
+    if (v == null) return "";
+    return String(v).trim();
+  }
+  function cellNum(row, i){
+    var c = cellRaw(row, i);
+    if (!c) return null;
+    if (typeof c.v === "number") return c.v;
+    var s = String(c.f != null ? c.f : (c.v != null ? c.v : "")).replace(/[^0-9.\-]/g, "");
+    if (s === "" || s === "-" || s === ".") return null;
+    var n = parseFloat(s);
+    return isNaN(n) ? null : n;
+  }
+  function cellDateYMD(row, idx){
+    var c = cellRaw(row, idx);
+    if (!c) return null;
+    var v = c.v;
+    if (typeof v === "string"){
+      var dm = /^Date\((\d+),(\d+),(\d+)/.exec(v.trim());
+      if (dm) return { y:parseInt(dm[1], 10), m:parseInt(dm[2], 10) + 1, d:parseInt(dm[3], 10) };
+    }
+    var s = "";
+    if (c.f != null && String(c.f).trim() !== "") s = String(c.f).trim();
+    else if (v != null) s = String(v).trim();
+    var m1 = /(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})/.exec(s);
+    if (m1) return { y:parseInt(m1[1], 10), m:parseInt(m1[2], 10), d:parseInt(m1[3], 10) };
+    var m2 = /(\d{1,2})[\/\-](\d{1,2})/.exec(s);
+    if (m2){
+      var nowD = new Date();
+      return { y:nowD.getFullYear(), m:parseInt(m2[1], 10), d:parseInt(m2[2], 10) };
+    }
+    return null;
+  }
+  function isTodayYMD(ymd){
+    if (!ymd) return false;
+    var t = new Date();
+    return ymd.y === t.getFullYear() && ymd.m === t.getMonth() + 1 && ymd.d === t.getDate();
+  }
+  function timeToMin(s){
+    var m = /(\d{1,2}):(\d{2})/.exec(String(s || ""));
+    return m ? parseInt(m[1], 10) * 60 + parseInt(m[2], 10) : 9999;
+  }
+  function fmtTimeStr(s){
+    var m = /(\d{1,2}):(\d{2})/.exec(String(s || ""));
+    return m ? pad2(parseInt(m[1], 10)) + ":" + pad2(parseInt(m[2], 10)) : String(s || "").trim();
+  }
+  function blankDash(s){ return (s === "―" || s === "—" || s === "-") ? "" : s; }
+  function setLabel(s){
+    s = blankDash(String(s || "").trim());
+    return s === "F/R" ? "F/Rセット" : s;
+  }
+  function workKey(model, section, no){
+    return String(model || "").trim() + "|" + String(section || "").trim() + "|" + String(no || "").trim();
+  }
+
+  /* ---- 状態 ---- */
+  var reqOk = false, yardOk = false, statusOk = false;
+  var requests = [];                                   /* 今日の持込依頼 */
+  var ackBusy = {};                                    /* 了解送信中の行（workKey） */
+  var ackErr = {};                                     /* 了解送信に失敗した行（workKey） */
+  var yard = { list:[], override:"", yellowThreshold:3, redThreshold:4 };
+  var queue = [];                                      /* 現在状況の搭載順キュー（全件） */
+
+  /* ---- パース ---- */
+  /* 持込依頼：A機種 B区分 C機番 D希望時刻 E変更前時刻 F変更時刻 Gメモ H登録者 I登録日 J確認
+     「確認」列は見出し名で探す（見つからなければJ列＝インデックス9）
+     登録日が今日の行だけを希望時刻順に */
+  function findAckCol(rows){
+    for (var i = 0; i < (rows || []).length; i++){
+      if (cellStr(rows[i], 0) !== "機種") continue;
+      var row = rows[i];
+      var n = row && row.c ? row.c.length : 0;
+      for (var j = 0; j < n; j++){
+        if (cellStr(row, j) === "確認") return j;
+      }
+      return 9;
+    }
+    return 9;
+  }
+  function parseRequests(rows){
+    var ackIdx = findAckCol(rows);
+    var out = [];
+    (rows || []).forEach(function(row){
+      var model = cellStr(row, 0);
+      if (!model || model === "機種") return;
+      if (!isTodayYMD(cellDateYMD(row, 8))) return;
+      out.push({
+        model: model,
+        section: setLabel(cellStr(row, 1)),
+        sectionRaw: cellStr(row, 1),
+        no: cellStr(row, 2),
+        hope: fmtTimeStr(cellStr(row, 3)),
+        before: fmtTimeStr(cellStr(row, 4)),
+        changedAt: fmtTimeStr(cellStr(row, 5)),
+        memo: cellStr(row, 6),
+        ack: cellStr(row, ackIdx)
+      });
+    });
+    out.sort(function(a, b){ return timeToMin(a.hope) - timeToMin(b.hope); });
+    return out;
+  }
+  /* ストックヤード：A機種 B区分 C機番 D区画 E到着時刻 F登録日
+     H1＝信号の手動上書き（赤／黄／青、空なら自動）、H2＝黄のしきい値（無ければ3）、H3＝赤のしきい値（無ければ4）
+     登録日が今日の行が、今ヤードにあるワーク */
+  function zoneNo(s){
+    s = String(s || "");
+    var circled = ["①","②","③","④"];
+    for (var i = 0; i < 4; i++) if (s.indexOf(circled[i]) >= 0) return i + 1;
+    var m = /([1-4])/.exec(s);
+    return m ? parseInt(m[1], 10) : 0;
+  }
+  function parseYard(rows){
+    var override = "", yellowThreshold = 3, redThreshold = 4;
+    if (rows && rows[0]){
+      var ov = cellStr(rows[0], 7).trim();
+      if (ov === "赤" || ov === "黄" || ov === "青") override = ov;
+    }
+    if (rows && rows.length > 1){
+      var thY = cellNum(rows[1], 7);
+      if (thY != null && thY > 0) yellowThreshold = Math.round(thY);
+    }
+    if (rows && rows.length > 2){
+      var thR = cellNum(rows[2], 7);
+      if (thR != null && thR > 0) redThreshold = Math.round(thR);
+    }
+    var out = [];
+    (rows || []).forEach(function(row){
+      var model = cellStr(row, 0);
+      if (!model || model === "機種") return;
+      if (!isTodayYMD(cellDateYMD(row, 5))) return;
+      out.push({
+        model: model,
+        section: setLabel(cellStr(row, 1)),
+        no: cellStr(row, 2),
+        zone: zoneNo(cellStr(row, 3)),
+        arrival: fmtTimeStr(cellStr(row, 4))
+      });
+    });
+    out.sort(function(a, b){ return timeToMin(a.arrival) - timeToMin(b.arrival); });
+    return { list:out, override:override, yellowThreshold:yellowThreshold, redThreshold:redThreshold };
+  }
+  /* 現在状況：搭載順キューは見出し17行目・ヘッダー19行目・項目20〜26行目
+     A順番 Bワーク（機種） C区分 D機番 E状態 */
+  function parseQueue(rows){
+    var out = [];
+    if (!rows) return out;
+    for (var i = 19; i <= 25 && i < rows.length; i++){
+      var row = rows[i];
+      var model = cellStr(row, 1);
+      var no = cellStr(row, 3);
+      if (!model && !no) continue;
+      out.push({
+        model: model,
+        section: setLabel(cellStr(row, 2)),
+        no: no,
+        state: cellStr(row, 4)
+      });
+    }
+    return out;
+  }
+
+  /* ---- 描画 ---- */
+  function todayLabel(){
+    var d = new Date();
+    var w = ["日","月","火","水","木","金","土"][d.getDay()];
+    return (d.getMonth() + 1) + "月" + d.getDate() + "日（" + w + "）分";
+  }
+  function renderYard(){
+    $("yardDate").textContent = todayLabel();
+    $("yardPreparing").hidden = yardOk;
+    $("yardBody").hidden = !yardOk;
+    if (!yardOk) return;
+    /* 使用区画数：区画①〜④のうちワークがある区画の数（同じ区画に複数件でも1区画） */
+    var used = [false, false, false, false];
+    yard.list.forEach(function(w){ if (w.zone >= 1 && w.zone <= 4) used[w.zone - 1] = true; });
+    var n = used.filter(Boolean).length;
+    var sig;
+    if (yard.override === "赤") sig = "red";
+    else if (yard.override === "黄") sig = "yellow";
+    else if (yard.override === "青") sig = "blue";
+    else if (n >= yard.redThreshold) sig = "red";
+    else if (n >= yard.yellowThreshold) sig = "yellow";
+    else sig = "blue";
+    var box = $("signalBox"), dot = $("signalDot"), main = $("signalMain");
+    box.className = "signal-box " + (sig === "blue" ? "cyan" : sig);
+    dot.textContent = sig === "red" ? "赤" : sig === "yellow" ? "黄" : "青";
+    main.textContent = sig === "red" ? "ストックヤード：混んでいるので持ってこないでください"
+      : sig === "yellow" ? "ストックヤード：あと1枠（予備）です。出発前に塗装班へ確認してください"
+      : "ストックヤード：空いています";
+    $("signalExtra").hidden = sig !== "yellow";
+    $("signalSub").textContent = "区画①〜④の使用 " + n + "／4" + (yard.override ? "（信号は手動で設定中）" : "");
+    /* 区画図 */
+    var marks = ["①","②","③","④"];
+    var grid = $("yardGrid"); grid.innerHTML = "";
+    for (var zi = 0; zi < 4; zi++){
+      (function(zi){
+        var works = yard.list.filter(function(w){ return w.zone === zi + 1; });
+        var d = document.createElement("div");
+        d.className = "zone " + (works.length ? "filled" : "empty");
+        var html = '<div class="z-no">' + marks[zi] + '</div>';
+        if (!works.length){
+          html += '<div class="z-empty">空き</div>';
+        } else {
+          html += works.map(function(w){
+            return '<div class="z-work"><div class="z-machine">' + esc(w.model) +
+              (w.section ? ' <span style="font-size:.68em;color:var(--cyan-dark)">' + esc(w.section) + '</span>' : '') +
+              '</div><div class="z-meta">号機 <span class="mono">' + esc(w.no || "―") + '</span>' +
+              (w.arrival ? ' ・ 到着 <span class="mono">' + esc(w.arrival) + '</span>' : '') + '</div></div>';
+          }).join("");
+        }
+        d.innerHTML = html;
+        grid.appendChild(d);
+      })(zi);
+    }
+    var noZone = yard.list.filter(function(w){ return !w.zone; });
+    var nz = $("yardNoZone");
+    if (noZone.length){
+      nz.hidden = false;
+      nz.innerHTML = "区画未指定：" + noZone.map(function(w){ return "<b>" + esc(w.model) + " " + esc(w.no || "") + "</b>"; }).join("、");
+    } else {
+      nz.hidden = true;
+      nz.innerHTML = "";
+    }
+  }
+  function renderRequests(){
+    $("reqPreparing").hidden = reqOk;
+    $("reqBody").hidden = !reqOk;
+    if (!reqOk){ $("reqCount").textContent = ""; return; }
+    $("reqCount").textContent = requests.length ? requests.length + "件の希望" : "";
+    var list = $("reqList"); list.innerHTML = "";
+    if (!requests.length){
+      list.innerHTML = '<div class="empty-state">今日の搬入希望はまだありません</div>';
+      return;
+    }
+    requests.forEach(function(r){
+      var d = document.createElement("div");
+      var changed = !!r.before;
+      d.className = "req" + (changed ? " change" : "");
+      var badge = "";
+      if (changed){
+        var after = r.changedAt || r.hope;
+        badge = '<span class="tag-change">変更あり（' + esc(r.before) + (after ? " → " + esc(after) : "") + '）</span>';
+      }
+      d.innerHTML =
+        '<div class="req-time"><div class="t mono">' + esc(r.hope || "―") + '</div><div class="l">搬入希望</div></div>' +
+        '<div class="req-main"><div class="req-machine">' + esc(r.model) +
+        (r.section ? '<span class="sec">' + esc(r.section) + '</span>' : '') +
+        '</div><div class="req-num">号機 <span class="mono">' + esc(r.no || "―") + '</span></div></div>' +
+        badge;
+      /* 大型班の反応：確認済みなら「了解済み」、未確認なら大きな「了解」ボタン */
+      var key = workKey(r.model, r.sectionRaw, r.no);
+      var wrap = document.createElement("div");
+      wrap.className = "ack-wrap";
+      if (r.ack){
+        var tm = /(\d{1,2}):(\d{2})/.exec(r.ack);
+        var done = document.createElement("span");
+        done.className = "ack-done";
+        done.textContent = "✓ 了解済み" + (tm ? "（" + pad2(parseInt(tm[1], 10)) + ":" + tm[2] + "）" : "");
+        wrap.appendChild(done);
+      } else {
+        var btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "ack-btn";
+        if (ackBusy[key]){
+          btn.disabled = true;
+          btn.textContent = "送信中…";
+        } else {
+          btn.textContent = "了解";
+          btn.addEventListener("click", function(){ sendAck(r); });
+        }
+        wrap.appendChild(btn);
+        if (ackErr[key]){
+          var err = document.createElement("span");
+          err.className = "ack-error";
+          err.textContent = "送れませんでした。もう一度押してください";
+          wrap.appendChild(err);
+        }
+      }
+      d.appendChild(wrap);
+      list.appendChild(d);
+    });
+  }
+  function renderOrder(){
+    /* 搭載順は「現在状況」が読めていて、搬入側（持込依頼／ヤード）のどちらかが読めているときに表示 */
+    var ready = statusOk && (reqOk || yardOk);
+    $("orderPreparing").hidden = ready;
+    $("orderList").hidden = !ready;
+    if (!ready) return;
+    var keys = {};
+    requests.forEach(function(r){ keys[workKey(r.model, r.section, r.no)] = true; });
+    yard.list.forEach(function(w){ keys[workKey(w.model, w.section, w.no)] = true; });
+    var items = queue.filter(function(q){ return keys[workKey(q.model, q.section, q.no)]; });
+    var list = $("orderList"); list.innerHTML = "";
+    if (!items.length){
+      list.innerHTML = '<div class="empty-state">搬入ワークの搭載順はまだありません</div>';
+      return;
+    }
+    items.forEach(function(o, i){
+      var d = document.createElement("div");
+      d.className = "order-item";
+      var state = o.state && o.state !== "待機" ? '<span class="order-state">' + esc(o.state) + '</span>' : "";
+      var next = i === 0 ? '<span class="order-next">次に搭載</span>' : "";
+      d.innerHTML =
+        '<span class="order-no mono">' + (i + 1) + '</span>' +
+        '<div><div class="order-machine">' + esc(o.model) +
+        (o.section ? '<span class="sec">' + esc(o.section) + '</span>' : '') +
+        '</div><div class="order-num">号機 <span class="mono">' + esc(o.no || "―") + '</span></div></div>' +
+        next + state;
+      list.appendChild(d);
+    });
+  }
+  function renderMemos(){
+    $("memoPreparing").hidden = reqOk;
+    $("memoList").hidden = !reqOk;
+    if (!reqOk) return;
+    var memos = requests.filter(function(r){ return r.memo; });
+    var list = $("memoList"); list.innerHTML = "";
+    if (!memos.length){
+      list.innerHTML = '<div class="empty-state">メモはありません</div>';
+      return;
+    }
+    memos.forEach(function(r){
+      var d = document.createElement("div");
+      d.className = "memo";
+      d.innerHTML =
+        '<div class="memo-work">' + esc(r.model) +
+        (r.section ? ' ' + esc(r.section) : '') +
+        '<span class="no">号機 ' + esc(r.no || "―") + '</span></div>' +
+        '<div class="memo-text">' + esc(r.memo) + '</div>';
+      list.appendChild(d);
+    });
+  }
+  function renderAll(){ renderYard(); renderRequests(); renderOrder(); renderMemos(); }
+
+  /* ---- 了解の送信（中継へ JSONP） ---- */
+  var RELAY_URL = "https://script.google.com/macros/s/AKfycbwub7RVUKiGEB5p6DyRG-qXCztyhX61yQ3oHv0gsDnb8zH5EhXHL6eZPX0rXDv6EXTS/exec";
+  function sendAck(r){
+    var key = workKey(r.model, r.sectionRaw, r.no);
+    if (ackBusy[key]) return;
+    ackBusy[key] = true;
+    delete ackErr[key];
+    renderRequests();
+    var cbName = "__oogataAck" + (++seq);
+    var done = false;
+    var script = document.createElement("script");
+    var timer = setTimeout(function(){ finish(false); }, 20000);
+    function finish(ok){
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      window[cbName] = function(){};
+      if (script.parentNode) script.parentNode.removeChild(script);
+      delete ackBusy[key];
+      if (ok){
+        fetchTab("持込依頼", "req");   /* シートを読み直して「了解済み」に切り替える */
+        renderRequests();
+      } else {
+        ackErr[key] = true;
+        renderRequests();
+      }
+    }
+    window[cbName] = function(res){
+      var ok = !(res && (res.ok === false || res.status === "error" || res.error));
+      finish(ok);
+    };
+    script.onerror = function(){ finish(false); };
+    script.src = RELAY_URL +
+      "?key=ws-btn-x7k2&st=bring&act=ack" +
+      "&model=" + encodeURIComponent(r.model) +
+      "&kubun=" + encodeURIComponent(r.sectionRaw) +
+      "&kiban=" + encodeURIComponent(r.no) +
+      "&cb=" + cbName;
+    document.head.appendChild(script);
+  }
+
+  /* ---- 取得（JSONP） ---- */
+  var seq = 0, anyOkOnce = false;
+  var busy = { req:false, yard:false, status:false };
+  function markUpdated(){
+    var d = new Date();
+    $("lastUpdated").textContent = pad2(d.getHours()) + ":" + pad2(d.getMinutes()) + ":" + pad2(d.getSeconds());
+    $("liveChip").classList.remove("stale");
+    $("liveLabel").textContent = "シート連動中";
+    anyOkOnce = true;
+  }
+  function markStale(){
+    if (!anyOkOnce) return;
+    $("liveChip").classList.add("stale");
+    $("liveLabel").textContent = "シート連動（再接続待ち）";
+  }
+  function fetchTab(sheetName, kind){
+    if (busy[kind]) return;
+    busy[kind] = true;
+    var cbName = "__oogata" + (++seq);
+    var done = false;
+    var script = document.createElement("script");
+    var timer = setTimeout(function(){ finish(false, null); }, 20000);
+    function finish(ok, json){
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      busy[kind] = false;
+      window[cbName] = function(){};
+      if (script.parentNode) script.parentNode.removeChild(script);
+      var rows = null;
+      if (ok && json && json.status !== "error" && json.table && json.table.rows) rows = json.table.rows;
+      if (rows){
+        try {
+          if (kind === "req"){ requests = parseRequests(rows); reqOk = true; }
+          else if (kind === "yard"){ yard = parseYard(rows); yardOk = true; }
+          else { queue = parseQueue(rows); statusOk = true; }
+          markUpdated();
+        } catch (e) {
+          if (kind === "req") reqOk = false;
+          else if (kind === "yard") yardOk = false;
+          else statusOk = false;
+          markStale();
+        }
+      } else {
+        /* タブが無い・読めない場合は、その部分だけ「準備中」のままにする */
+        if (kind === "req") reqOk = false;
+        else if (kind === "yard") yardOk = false;
+        else statusOk = false;
+        markStale();
+      }
+      renderAll();
+    }
+    window[cbName] = function(json){ finish(true, json); };
+    script.onerror = function(){ finish(false, null); };
+    script.src = BASE + encodeURIComponent(sheetName) + "&tqx=out:json;responseHandler:" + cbName + "&_=" + Date.now();
+    document.head.appendChild(script);
+  }
+  function fetchAll(){
+    fetchTab("持込依頼", "req");
+    fetchTab("ストックヤード", "yard");
+    fetchTab("現在状況", "status");
+  }
+
+  /* ---- 時計 ---- */
+  function tick(){
+    var d = new Date();
+    var w = ["日","月","火","水","木","金","土"][d.getDay()];
+    $("clockDate").textContent = (d.getMonth() + 1) + "月" + d.getDate() + "日（" + w + "）";
+    $("clockTime").textContent = pad2(d.getHours()) + ":" + pad2(d.getMinutes());
+  }
+  tick(); setInterval(tick, 15000);
+
+  renderAll();
+  fetchAll();
+  setInterval(fetchAll, REFRESH_MS);
+})();
+</script>
+</body>
+</html>
