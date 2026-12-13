@@ -501,6 +501,13 @@
         border-radius: 10px; padding: 12px;
       }
       .free-locked-sub { display: block; font-size: 13px; font-weight: 700; color: var(--ink-dim); margin-top: 4px; }
+      /* v32: 自由記録の記録中バナー (開始を押したら作業中とはっきり分かるように) */
+      .free-active {
+        margin-top: 10px; text-align: center;
+        font-size: 20px; font-weight: 900; color: #fff; line-height: 1.4;
+        background: rgba(127, 230, 171, .16); border: 1px solid rgba(127, 230, 171, .65);
+        border-radius: 10px; padding: 12px;
+      }
       /* 作業名ロールは候補名が長いので、共通ロールより文字を少し小さくして
          1行に収める (折り返すとアイテム高が変わりスナップ位置がずれるため) */
       #freeWheelScroll .time-wheel-item { font-size: 19px; }
@@ -1010,6 +1017,23 @@
         var freeNameChoice = null;   // 自由記録: 作業名ロールで選択中の候補名 (未選択は null)
         var freeNameText = '';       // 自由記録: 自由記入欄に書いた作業名 (書いてあればこちらが優先)
         var freeStartedName = null;  // 自由記録: 「その他」で開始済みの作業名 (完了・取消まで保持し、同じ名前を送る)
+        var freeActive = null;       // v32: 自由記録の記録中ジョブ {proc, model, kubun, kiban, startedAt}。端末に保存し、開き直しても作業中表示が残る
+        var FREE_ACTIVE_KEY = 'workselect.freeActive.' + (WORKER || '');
+        function loadFreeActive() {
+          try {
+            var raw = window.localStorage.getItem(FREE_ACTIVE_KEY);
+            if (!raw) return null;
+            var o = JSON.parse(raw);
+            if (o && o.proc && o.startedAt) return o;
+          } catch (e) { /* 読めない環境では記録中なしとして扱う */ }
+          return null;
+        }
+        function saveFreeActive() {
+          try {
+            if (freeActive) window.localStorage.setItem(FREE_ACTIVE_KEY, JSON.stringify(freeActive));
+            else window.localStorage.removeItem(FREE_ACTIVE_KEY);
+          } catch (e) { /* 保存できない環境では今回の表示だけ保持する */ }
+        }
         // 作業名の候補リスト: 端末に保存した編集結果があればそれを使い、無ければ初期候補。
         // 保存キーは作業者ページごと (URLの w) に分ける。
         // 初期候補を差し替えるときは FREE_NAMES_VER を上げる: 版が古い端末は
@@ -1028,6 +1052,7 @@
         var bringReq = null;         // 持ってきてほしい: 今日の依頼 (null=読み込み中 / 'missing'=タブなし / 配列)
         var bringYard = null;        // 持ってきてほしい: ストックヤードで待っているワーク (同上)
         var bringForm = { model: '', gata: '', kubun: '―', kiban: '', time: '', memo: '' }; // 持ってきてほしい: 登録フォームの入力値 (工程カードの手入力と同じ形: 機種+型式+区分+機番)
+        var yardForm = { model: '', gata: '', kubun: '―', kiban: '' };  // v32: ヤード直接追加フォームの入力値 (大型以外のワークも記入できる)
         var bringEditKey = null;     // 持ってきてほしい: 時刻変更のロールを開いている行のキー
         var bringEditTime = '';      // 持ってきてほしい: 時刻変更で選択中の時刻
         var bringDonePickKey = null; // 持ってきてほしい: 「持ってきた」で区画を選んでいる行のキー
@@ -2595,6 +2620,16 @@
         // ボタン記録にだけ残すためのカード。候補も現在の状態表示も持たず、
         // シートの読み取り結果には依存しない。
         var FREE_PROCS = ['仕上げ', 'サブ組立', '修正', '載せ替え', 'その他'];
+        // v32: 記録中の自由記録が端末に残っていたら、チップ選択と名前保持も復元する
+        freeActive = loadFreeActive();
+        if (freeActive) {
+          if (FREE_PROCS.indexOf(freeActive.proc) >= 0 && freeActive.proc !== 'その他') {
+            freeProc = freeActive.proc;
+          } else {
+            freeProc = 'その他';
+            freeStartedName = freeActive.proc;
+          }
+        }
         var FREE_STAGE = { code: 'free', color: '#5b7a99', rgb: '91,122,153' };
         // 作業名の候補リストの読み書き: 編集結果は端末の localStorage に保存し、
         // 次回からも同じ並び (優先度順) でロールに出す。保存が無い・読めない場合は
@@ -2647,11 +2682,20 @@
           var man = freeManual;
           var freeJust = (justDoneCode === 'free' && (Date.now() - justDoneAt < 4000)) ? ' just-done' : '';
           var h = '<section class="card' + freeJust + '" style="--stage:' + FREE_STAGE.color + ';--stage-rgb:' + FREE_STAGE.rgb + '">';
-          h += '<div class="card-head"><span class="stage-dot" aria-hidden="true"></span><span class="stage-name">自由記録</span></div>';
+          h += '<div class="card-head"><span class="stage-dot" aria-hidden="true"></span><span class="stage-name">自由記録</span>' + (freeActive ? '<span class="status-pill working">作業中</span>' : '') + '</div>';
           h += '<div class="free-note">ライン外の作業用・記録だけ残ります</div>';
+          if (freeActive) {
+            var faLabel = workLabel(freeActive);
+            var faD = new Date(freeActive.startedAt);
+            var faHHMM = pad2(faD.getHours()) + ':' + pad2(faD.getMinutes());
+            var faElapsed = Math.max(0, Math.round((Date.now() - freeActive.startedAt) / 60000));
+            h += '<div class="free-active">記録中：' + esc(freeActive.proc) + (faLabel ? '（' + esc(faLabel) + '）' : '') +
+              '<span class="free-locked-sub">開始 ' + faHHMM + ' ・ 経過 ' + faElapsed + '分</span></div>';
+          }
 
-          // 記録中 (「その他」で開始済み) は工程チップも含めて名前を変えられないようにする
-          var freeLocked = !!freeStartedName;
+          // 記録中は工程チップも手入力も変えられないようにする (v32: 全工程が対象)
+          var freeLocked = !!freeActive || !!freeStartedName;
+          var manDis = freeLocked ? ' disabled' : '';
           var chipDis = dis || (freeLocked ? ' disabled' : '');
           h += '<div class="manual-label">工程</div>';
           h += '<div class="free-procs" id="freeProcs" role="group" aria-label="工程">';
@@ -2709,30 +2753,34 @@
           h += '<div class="manual-label">手入力</div>';
           h += '<div class="manual-grid">' +
             '<div><label for="f-model">機種</label>' +
-            '<select id="f-model" data-fmanual="model">' +
+            '<select id="f-model" data-fmanual="model"' + manDis + '>' +
             '<option value="">選択</option>' +
             ['HD', 'HM', 'WA', 'WD', 'GD', 'WT', 'HS'].map(function (m) {
               return '<option value="' + m + '"' + (man.model === m ? ' selected' : '') + '>' + m + '</option>';
             }).join('') +
             '</select></div>' +
             '<div><label for="f-gata">型式</label>' +
-            '<input id="f-gata" data-fmanual="gata" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="数字" value="' + esc(man.gata || '') + '"></div>' +
+            '<input id="f-gata" data-fmanual="gata" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="数字"' + manDis + ' value="' + esc(man.gata || '') + '"></div>' +
             '<div><label for="f-kubun">区分</label>' +
-            '<select id="f-kubun" data-fmanual="kubun">' +
+            '<select id="f-kubun" data-fmanual="kubun"' + manDis + '>' +
             ['F', 'R', '―', 'F/R'].map(function (k) {
               return '<option value="' + k + '"' + (man.kubun === k ? ' selected' : '') + '>' + k + '</option>';
             }).join('') +
             '</select></div>' +
             '<div><label for="f-kiban">機番</label>' +
-            '<input id="f-kiban" data-fmanual="kiban" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="数字" value="' + esc(man.kiban) + '"></div>' +
+            '<input id="f-kiban" data-fmanual="kiban" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="数字"' + manDis + ' value="' + esc(man.kiban) + '"></div>' +
             '</div>';
 
           var fStartUi = actUi('free', 'start', ICONS.wrench + '開始');
           var fDoneUi = actUi('free', 'done', BICON.check + '完了');
           var fUndoUi = actUi('free', 'undo', '取消');
-          h += '<button type="button" class="btn btn-start' + fStartUi.cls + '" data-f-act="start"' + (fStartUi.dis || dis) + '>' + fStartUi.html + '</button>';
-          h += '<button type="button" class="btn btn-done' + fDoneUi.cls + '" data-f-act="done"' + (fDoneUi.dis || dis) + '>' + fDoneUi.html + '</button>';
-          h += '<button type="button" class="btn-undo' + fUndoUi.cls + '" data-f-act="undo"' + (fUndoUi.dis || dis) + '>' + fUndoUi.html + '</button>';
+          // v32: 状態でボタンを切り替える (記録前は開始だけ、記録中は完了・取消だけ)
+          if (freeActive) {
+            h += '<button type="button" class="btn btn-done' + fDoneUi.cls + '" data-f-act="done"' + (fDoneUi.dis || dis) + '>' + fDoneUi.html + '</button>';
+            h += '<button type="button" class="btn-undo' + fUndoUi.cls + '" data-f-act="undo"' + (fUndoUi.dis || dis) + '>' + fUndoUi.html + '</button>';
+          } else {
+            h += '<button type="button" class="btn btn-start' + fStartUi.cls + '" data-f-act="start"' + (fStartUi.dis || dis) + '>' + fStartUi.html + '</button>';
+          }
           h += '</section>';
           return h;
         }
@@ -2763,8 +2811,9 @@
         // 「その他」は作業名ロールの選択名 (freeNameLabel)、それ以外は選択中のチップ名。
         function callFreeRelay(act) {
           if (!canWrite || isBusyKey('free')) return;
-          var sendProc = freeStartedName ? freeStartedName
-            : (freeProc === 'その他' ? freeNameLabel() : (freeProc || ''));
+          var sendProc = freeActive ? freeActive.proc
+            : (freeStartedName ? freeStartedName
+            : (freeProc === 'その他' ? freeNameLabel() : (freeProc || '')));
           sending['free'] = true;
           pendingAct['free'] = act;
           render();
@@ -2774,18 +2823,27 @@
           qs.set('st', 'free');
           qs.set('proc', sendProc);
           qs.set('act', act);
-          qs.set('model', freeManual.model ? freeManual.model + (freeManual.gata || '') : '');
-          qs.set('kubun', freeManual.kubun || '―');
-          qs.set('kiban', freeManual.kiban || '');
+          // 完了・取消は開始時のワークで送る (記録中にフォームを触っても対が崩れない)
+          var sendWork = (freeActive && act !== 'start') ? freeActive : null;
+          qs.set('model', sendWork ? (sendWork.model || '') : (freeManual.model ? freeManual.model + (freeManual.gata || '') : ''));
+          qs.set('kubun', sendWork ? (sendWork.kubun || '―') : (freeManual.kubun || '―'));
+          qs.set('kiban', sendWork ? (sendWork.kiban || '') : (freeManual.kiban || ''));
           jsonp(RELAY + (RELAY.indexOf('?') >= 0 ? '&' : '?') + qs.toString(), 20000,
             function (resp) {
               sending['free'] = false;
               delete pendingAct['free'];
               if (resp && resp.ok) {
-                // 「その他」の開始が成功したら名前を保持し、完了・取消でも同じ名前を送る。
-                // 完了・取消が成功したら保持を解除し、名前を変えられるように戻す。
-                if (act === 'start' && freeProc === 'その他') freeStartedName = sendProc;
-                else if (act === 'done' || act === 'undo') freeStartedName = null;
+                // v32: 開始が成功したら記録中ジョブを保持する (全工程。端末にも保存)。
+                // 完了・取消が成功したら解除し、入力を変えられるように戻す。
+                if (act === 'start') {
+                  freeActive = { proc: sendProc, model: freeManual.model ? freeManual.model + (freeManual.gata || '') : '', kubun: freeManual.kubun || '―', kiban: freeManual.kiban || '', startedAt: Date.now() };
+                  saveFreeActive();
+                  if (freeProc === 'その他') freeStartedName = sendProc;
+                } else if (act === 'done' || act === 'undo') {
+                  freeActive = null;
+                  saveFreeActive();
+                  freeStartedName = null;
+                }
                 if (act === 'done') vibrate('done'); else vibrate('success');
                 flashSuccess('free');
                 showToast('✓ 記録しました ' + (resp.time || nowHHMM()), false);
@@ -3408,8 +3466,14 @@
         }
         // ヤード内にあるワークの台数: リストの行数そのもの (直載せはヤードに入らない)。
         // 正しく運用されていれば1ワーク＝1区画なので、行数が区画の使用台数になる。
+        // 使用区画数: 区画①〜④のうち1件でも入っている区画の数 (件数ではない)。
+        // 区画未指定のものは番号区画を埋めないので数えない (v32: 運用の実態に合わせた)
         function yardUsedCount(list) {
-          return list.length;
+          var zones = {};
+          list.forEach(function (w) {
+            if (['①', '②', '③', '④'].indexOf(w.zone) >= 0) zones[w.zone] = true;
+          });
+          return Object.keys(zones).length;
         }
 
         // 「ストックヤード」タブ: 今日の行 (待っているワーク) を返す。
@@ -3469,6 +3533,10 @@
         function bringFormWork() {
           var model = (bringForm.model || '') + (bringForm.gata || '');
           return { model: model, kubun: bringForm.kubun || '―', kiban: (bringForm.kiban || '').replace(/[^0-9]/g, '') };
+        }
+        function yardFormWork() {
+          var model = (yardForm.model || '') + (yardForm.gata || '');
+          return { model: model, kubun: yardForm.kubun || '―', kiban: (yardForm.kiban || '').replace(/[^0-9]/g, '') };
         }
 
         // 成功表示を始める (beginSuccess と同じ流儀。終わったら持込タブを読み直す)
@@ -3682,7 +3750,26 @@
           // 区画図グリッド: 実際の配置 (左上①・右上②・左下③・右下④／上が南・下が北) をそのまま入力欄にする。
           // 空き区画を押すと上のフォームのワークをその区画へ yardadd する。使用中の区画はセルに
           // ワークを表示するだけで、区画から外す操作は従来どおり上の一覧側で行う。
-          h += '<div class="manual-label">ヤードへ直接追加（空いている区画を押す）</div>';
+          h += '<div class="manual-label">ヤードへ直接追加（大型以外のワークもここで記入）</div>';
+          h += '<div class="manual-grid">' +
+            '<div><label for="y-model">機種</label>' +
+            '<select id="y-model" data-y-field="model">' +
+            '<option value="">選択</option>' +
+            ['HD', 'HM', 'WA', 'WD', 'GD', 'WT', 'HS'].map(function (m) {
+              return '<option value="' + m + '"' + (yardForm.model === m ? ' selected' : '') + '>' + m + '</option>';
+            }).join('') +
+            '</select></div>' +
+            '<div><label for="y-gata">型式</label>' +
+            '<input id="y-gata" data-y-field="gata" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="数字" value="' + esc(yardForm.gata) + '"></div>' +
+            '<div><label for="y-kubun">区分</label>' +
+            '<select id="y-kubun" data-y-field="kubun">' +
+            ['F', 'R', '―'].map(function (k) {
+              return '<option value="' + k + '"' + (yardForm.kubun === k ? ' selected' : '') + '>' + k + '</option>';
+            }).join('') +
+            '</select></div>' +
+            '<div><label for="y-kiban">機番</label>' +
+            '<input id="y-kiban" data-y-field="kiban" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="数字" value="' + esc(yardForm.kiban) + '"></div>' +
+            '</div>';
           var yardByZone = {};
           bringYard.forEach(function (w) { if (w.zone) (yardByZone[w.zone] = yardByZone[w.zone] || []).push(w); });
           var yardUi = actUi('bring-yard', 'yardadd', '');
@@ -3702,7 +3789,7 @@
             }
           });
           h += '</div><div class="yard-dir">北</div></div>';
-          h += '<div class="free-note">空いている区画を押すと、上のフォームの機種・型式・区分・機番でその区画に追加します。</div>';
+          h += '<div class="free-note">空いている区画を押すと、このフォームのワークをその区画に追加します。4区画すべて埋まっていると大型ワークは置けないので、その場合は直接搭載になります。</div>';
           // v31: 自由記入。ワークが決まっていない置き場の使用も、そのまま書いて区画に置ける。
           // 外すときは上の一覧の「区画から外す」で同じように外せる。
           h += '<div class="manual-label">自由記入（区画に直接書く）</div>';
@@ -3892,15 +3979,28 @@
               });
             });
           });
-          // ヤードへ直接追加: 区画図の空きセルを押すと、その区画へフォームのワークを追加する
+          // v32: ヤード直接追加フォームの入力 (入力中は再描画せず値だけ保持)
+          Array.prototype.forEach.call(bringEl.querySelectorAll('[data-y-field]'), function (f) {
+            var evt = f.tagName === 'SELECT' ? 'change' : 'input';
+            f.addEventListener(evt, function () {
+              var field = f.getAttribute('data-y-field');
+              if (field === 'kiban' || field === 'gata') {
+                yardForm[field] = f.value.replace(/[^0-9]/g, '');
+                if (f.value !== yardForm[field]) f.value = yardForm[field];
+              } else {
+                yardForm[field] = f.value;
+              }
+            });
+          });
+          // ヤードへ直接追加: 区画図の空きセルを押すと、その区画へヤードフォームのワークを追加する
           Array.prototype.forEach.call(bringEl.querySelectorAll('[data-b-yardcell]'), function (cell) {
             cell.addEventListener('click', function () {
-              if (!bringForm.model || !bringForm.gata) {
+              if (!yardForm.model || !yardForm.gata) {
                 vibrate('error');
-                showToast('先にワークを入力してください（機種と型式）', true);
+                showToast('先にヤードのフォームへワークを入力してください（機種と型式）', true);
                 return;
               }
-              callBringRelay('yardadd', bringFormWork(), { zone: cell.getAttribute('data-b-yardcell') },
+              callBringRelay('yardadd', yardFormWork(), { zone: cell.getAttribute('data-b-yardcell') },
                 'bring-yard', '✓ ヤードに追加しました');
             });
           });
