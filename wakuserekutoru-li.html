@@ -576,6 +576,7 @@
       }
       .co-toggle.has { color: var(--ink); border-style: solid; border-color: rgba(var(--stage-rgb), .85); }
       .report-closed { margin-top: 12px; font-size: 16px; font-weight: 800; color: #7fe6ab; }
+      .report-thanks { margin-top: 10px; font-size: 17px; font-weight: 800; line-height: 1.55; background: rgba(127, 230, 171, .12); border: 1px solid rgba(127, 230, 171, .45); border-radius: 12px; padding: 10px 12px; }
       .report-error {
         margin-top: 12px; border-radius: 10px; padding: 12px 14px;
         background: var(--red-bg); border: 1px solid var(--red-edge); color: #ffd9d5;
@@ -4073,6 +4074,8 @@
 
             if (closed) {
               h += '<div class="report-closed">締め済み' + (r.closeTime ? ' ' + esc(r.closeTime) : '') + '</div>';
+              // v30: お疲れ様メッセージ (中継の集計に付いてくる表示専用の一文)
+              if (r.thanks) h += '<div class="report-thanks">' + esc(r.thanks) + '</div>';
             }
           } else if (!reportError) {
             h += '<div class="free-note">「集計を見る」で今日のボタン記録を集計します</div>';
