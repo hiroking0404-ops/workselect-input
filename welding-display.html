@@ -169,7 +169,7 @@
           <div class="signal-dot" id="signalDot">青</div>
           <div>
             <div class="signal-main" id="signalMain">読み込み中…</div>
-            <div class="signal-extra" id="signalExtra" hidden>直載せできる場合のみ搬送してください</div>
+            <div class="signal-extra" id="signalExtra" hidden>直接搭載できる場合は、そのまま搬送できます</div>
             <div class="signal-sub" id="signalSub"></div>
           </div>
         </div>
@@ -195,7 +195,7 @@
           <div class="req-notes">
             <p>※ 内容を確認したら、各行の<b>「了解」ボタン</b>を押してください。塗装班の入力ページ（大型ワーク搬入タブ）に伝わります。</p>
             <p>※ <b>希望時刻は目安です</b>。現場の状況で前後することがあります。</p>
-            <p>※ <b>青信号はヤードへの持込ができる</b>意味で、ショット台車への直載せができる意味ではありません。</p>
+            <p>※ <b>青信号はヤードへ搬入できる</b>という意味です。直載せの可否は別にご確認ください。</p>
           </div>
         </div>
       </div>
@@ -442,7 +442,7 @@
     var box = $("signalBox"), dot = $("signalDot"), main = $("signalMain");
     box.className = "signal-box " + (sig === "blue" ? "cyan" : sig);
     dot.textContent = sig === "red" ? "赤" : sig === "yellow" ? "黄" : "青";
-    main.textContent = sig === "red" ? "ストックヤード：混んでいるので持ってこないでください"
+    main.textContent = sig === "red" ? "ストックヤード：満枠です。直接搭載できる場合は搬送できますので、出発前に塗装班へご確認ください"
       : sig === "yellow" ? "ストックヤード：あと1枠（予備）です。出発前に塗装班へ確認してください"
       : "ストックヤード：空いています";
     $("signalExtra").hidden = sig !== "yellow";
