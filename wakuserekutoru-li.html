@@ -3772,14 +3772,14 @@
           var yardYellowAt = bringYard.yellowAt || BRING_YARD_YELLOW;
           var yardRedAt = bringYard.redAt || BRING_YARD_RED;
           var yardSig = yardOverride || (yardUsed >= yardRedAt ? 'red' : (yardUsed >= yardYellowAt ? 'yellow' : 'blue'));
-          var yardSigText = yardSig === 'red' ? '赤：混んでいるので持ってこないで'
-            : yardSig === 'yellow' ? '黄：あと1枠・直載せ可否を確認' : '青：空いている';
+          var yardSigText = yardSig === 'red' ? '赤：満枠です・直接搭載のみ可能'
+            : yardSig === 'yellow' ? '黄：あと1枠（予備）です' : '青：空いている';
           var yardCountText = '使用 ' + yardUsed + '区画';
           if (bringYard.length !== yardUsed) yardCountText += '（' + bringYard.length + '件）';
           if (yardOverride) yardCountText += '・手動';
           h += '<div class="yard-signal ' + yardSig + '">' + yardSigText +
             '<span class="yard-count">' + yardCountText + '</span></div>';
-          h += '<div class="free-note">信号は区画①〜④のうち、使われている数を数えたものです（待ち件数ではありません）。マスキングを始めても区画は空きません。直載せは数えません。青はヤードへ持ってきてよいという意味で、直載せできるという意味ではありません。</div>';
+          h += '<div class="free-note">信号は、区画①〜④のうち使われている区画の数です。ワークが区画にある間は、使用中のまま数えます。ショット台車への直載せは数に入りません。青信号は「ヤードへ搬入できます」の意味です。直載せの可否は、別に確認してください。</div>';
           if (!bringYard.length) {
             h += '<div class="cand-none">待っているワークはありません</div>';
           }
