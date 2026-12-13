@@ -144,7 +144,7 @@
   <div class="header-in">
     <div>
       <h1>大型班 表示ボード</h1>
-      <div class="sub">大型溶接班のみなさんへ — 塗装班からの搬入希望と搭載順</div>
+      <div class="sub">大型溶接班のみなさんへ — 塗装班からの搬入希望と連絡</div>
       <span class="live-chip" id="liveChip"><i></i><span id="liveLabel">シート連動中</span></span>
     </div>
     <div class="clock" aria-label="現在日時と最終更新">
@@ -201,23 +201,12 @@
       </div>
     </section>
 
-    <!-- 3. 搭載順 -->
-    <section class="card" aria-labelledby="h-order">
-      <div class="card-head">
-        <span class="num-badge">3</span><h2 id="h-order">ショットブラスト搭載順</h2>
-        <span class="hint">搬入ワークのみ</span>
-      </div>
-      <div class="card-body">
-        <div class="preparing" id="orderPreparing">準備中</div>
-        <div class="order-list" id="orderList" hidden></div>
-      </div>
-    </section>
   </div>
 
-  <!-- 4. メモ・連絡 -->
+  <!-- 3. メモ・連絡 -->
   <section class="card" aria-labelledby="h-memo">
     <div class="card-head">
-      <span class="num-badge">4</span><h2 id="h-memo">メモ・連絡欄</h2>
+      <span class="num-badge">3</span><h2 id="h-memo">メモ・連絡欄</h2>
       <span class="hint">持込依頼のメモ</span>
     </div>
     <div class="card-body">
@@ -227,7 +216,7 @@
   </section>
 </main>
 
-<footer>大型班専用表示ページ — 搬入希望／搭載順／ストックヤード／連絡欄を表示しています（操作できるのは搬入希望の「了解」ボタンだけです）</footer>
+<footer>大型班専用表示ページ — 搬入希望／ストックヤード／連絡欄を表示しています（操作できるのは搬入希望の「了解」ボタンだけです）</footer>
 
 <script>
 (function(){
@@ -397,16 +386,31 @@
     out.sort(function(a, b){ return timeToMin(a.arrival) - timeToMin(b.arrival); });
     return { list:out, override:override, yellowThreshold:yellowThreshold, redThreshold:redThreshold };
   }
-  /* 現在状況：搭載順キューは見出し17行目・ヘッダー19行目・項目20〜26行目
-     A順番 Bワーク（機種） C区分 D機番 E状態 */
+  /* 現在状況：搭載順キュー（シート上は見出し17行目・ヘッダー19行目・項目20〜26行目）
+     A順番 Bワーク（機種） C区分 D機番 E状態
+     ※gvizは空行を落とすため行番号は信用せず、見出し行を目印に読む（固定行読みだと
+       空行の分だけずれて、後ろの項目だけを拾ってしまう） */
   function parseQueue(rows){
     var out = [];
     if (!rows) return out;
-    for (var i = 19; i <= 25 && i < rows.length; i++){
+    var start = -1;
+    for (var h = 0; h < rows.length; h++){
+      if (cellStr(rows[h], 0).indexOf("搭載順キュー") >= 0){
+        /* 見出しの次の「順位」ヘッダー行を探し、その直後から読む */
+        for (var k = h + 1; k < rows.length && k <= h + 3; k++){
+          if (cellStr(rows[k], 0) === "順位" || cellStr(rows[k], 1).indexOf("ワーク") >= 0){ start = k + 1; break; }
+        }
+        if (start < 0) start = h + 1;
+        break;
+      }
+    }
+    if (start < 0) start = 19; /* 見出しが見つからない場合の保険（従来の固定位置） */
+    for (var i = start; i < start + 7 && i < rows.length; i++){
       var row = rows[i];
+      if (cellStr(row, 0).indexOf("仕上げ待ち") >= 0) break;
       var model = cellStr(row, 1);
       var no = cellStr(row, 3);
-      if (!model && !no) continue;
+      if (!model && !no) break;
       out.push({
         model: model,
         section: setLabel(cellStr(row, 2)),
@@ -538,36 +542,6 @@
       list.appendChild(d);
     });
   }
-  function renderOrder(){
-    /* 搭載順は「現在状況」が読めていて、搬入側（持込依頼／ヤード）のどちらかが読めているときに表示 */
-    var ready = statusOk && (reqOk || yardOk);
-    $("orderPreparing").hidden = ready;
-    $("orderList").hidden = !ready;
-    if (!ready) return;
-    var keys = {};
-    requests.forEach(function(r){ keys[workKey(r.model, r.section, r.no)] = true; });
-    yard.list.forEach(function(w){ keys[workKey(w.model, w.section, w.no)] = true; });
-    var items = queue.filter(function(q){ return keys[workKey(q.model, q.section, q.no)]; });
-    var list = $("orderList"); list.innerHTML = "";
-    if (!items.length){
-      list.innerHTML = '<div class="empty-state">搬入ワークの搭載順はまだありません</div>';
-      return;
-    }
-    items.forEach(function(o){
-      var d = document.createElement("div");
-      d.className = "order-item";
-      var rank = queue.indexOf(o) + 1; /* 全体の搭載順での順位（搬入分だけで数え直さない） */
-      var state = o.state && o.state !== "待機" ? '<span class="order-state">' + esc(o.state) + '</span>' : "";
-      var next = rank === 1 ? '<span class="order-next">次に搭載</span>' : "";
-      d.innerHTML =
-        '<span class="order-no mono">' + rank + '</span>' +
-        '<div><div class="order-machine">' + esc(o.model) +
-        (o.section ? '<span class="sec">' + esc(o.section) + '</span>' : '') +
-        '</div><div class="order-num">号機 <span class="mono">' + esc(o.no || "―") + '</span></div></div>' +
-        next + state;
-      list.appendChild(d);
-    });
-  }
   function renderMemos(){
     $("memoPreparing").hidden = reqOk;
     $("memoList").hidden = !reqOk;
@@ -589,7 +563,7 @@
       list.appendChild(d);
     });
   }
-  function renderAll(){ renderYard(); renderRequests(); renderOrder(); renderMemos(); }
+  function renderAll(){ renderYard(); renderRequests(); renderMemos(); }
 
   /* ---- 了解の送信（中継へ JSONP） ---- */
   var RELAY_URL = "https://script.google.com/macros/s/AKfycbwub7RVUKiGEB5p6DyRG-qXCztyhX61yQ3oHv0gsDnb8zH5EhXHL6eZPX0rXDv6EXTS/exec";
