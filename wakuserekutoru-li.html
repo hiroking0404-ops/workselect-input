@@ -2527,7 +2527,7 @@
           return h;
         }
 
-        /* ---------- 塗料交換カード (w=K12 と w=K10 のときだけ) ---------- */
+        /* ---------- 塗料交換カード (v34: 全員のページに出す) ---------- */
         // 状態を持つ作業として扱う: 中継の工程コード st=refill を使い、
         // 現在状況シート15行目に他の工程と同じ形式で状態・開始時刻・作業者が入る。
         // ワークとは関係ないので機種・区分・機番は送らない。
@@ -2543,7 +2543,6 @@
         }
 
         function renderRefillCard() {
-          if (WORKER !== 'K12' && WORKER !== 'K10') return '';
           var busy = isBusyKey('refill');
           var r = sheetRows ? parseRow(REFILL.row) : null;
           var state = sheetRows ? refillState(r) : 'loading';
@@ -2603,7 +2602,7 @@
         function bindRefillEvents() {
           // v33: 塗料交換カードは工程カード群 (cardsEl) の中にある。
           // 共同作業者チップは bindCardEvents 側の bindCoPickerEvents(cardsEl) が担う。
-          if (!cardsEl || (WORKER !== 'K12' && WORKER !== 'K10')) return;
+          if (!cardsEl) return;
           var btns = cardsEl.querySelectorAll('[data-r-act]');
           Array.prototype.forEach.call(btns, function (btn) {
             btn.addEventListener('click', function () {
