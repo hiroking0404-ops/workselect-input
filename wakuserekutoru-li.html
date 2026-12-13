@@ -577,6 +577,19 @@
       .co-toggle.has { color: var(--ink); border-style: solid; border-color: rgba(var(--stage-rgb), .85); }
       .report-closed { margin-top: 12px; font-size: 16px; font-weight: 800; color: #7fe6ab; }
       .report-thanks { margin-top: 10px; font-size: 17px; font-weight: 800; line-height: 1.55; background: rgba(127, 230, 171, .12); border: 1px solid rgba(127, 230, 171, .45); border-radius: 12px; padding: 10px 12px; }
+      /* v31: ヘッダーのロゴ / 工程カードのタブ化 / 連絡の宛先まわり */
+      .brand { display: flex; align-items: center; gap: 12px; }
+      .brand-logo { width: 72px; height: 72px; border-radius: 14px; display: block; }
+      .brand-app { font-size: 22px; font-weight: 900; letter-spacing: .08em; }
+      .card-head { cursor: pointer; }
+      .head-work { font-size: 14px; font-weight: 800; opacity: .85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .card-toggle { margin-left: auto; font-size: 15px; opacity: .75; }
+      .card-body.collapsed { display: none; }
+      .note-to { display: inline-block; font-size: 12px; font-weight: 800; padding: 2px 8px; border-radius: 999px; background: rgba(127, 230, 171, .16); border: 1px solid rgba(127, 230, 171, .5); white-space: nowrap; }
+      .to-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; }
+      .to-label { font-size: 13px; font-weight: 800; opacity: .85; }
+      .to-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+      .to-chips .proc-chip { margin-top: 0; min-height: 44px; }
       .report-error {
         margin-top: 12px; border-radius: 10px; padding: 12px 14px;
         background: var(--red-bg); border: 1px solid var(--red-edge); color: #ffd9d5;
@@ -814,7 +827,7 @@
     <div class="wrap">
       <header class="top">
         <div class="top-row">
-          <h1>ワクミル入力</h1>
+          <div class="brand"><img class="brand-logo" src="wakumiru-logo-main.jpg" alt="ワクミル"><span class="brand-app">入力</span></div>
           <div class="worker" id="workerLabel">作業者：―</div>
         </div>
         <div class="top-meta">
@@ -1026,6 +1039,19 @@
         var notes = null;            // v27: リーダーからの連絡 (null=未取得 / 配列)。中継 st=note から取る
         var leadMsgs = null;         // v27: リーダー宛の伝言 (K8のページだけ取得。null=未取得 / 配列)
         var noteText = '';           // v27: 連絡の投稿欄に入力中の文字 (K8のみ)
+        var noteTo = 'all';          // v31: 連絡の宛先ベース (all / yamada / isshiki / pick)
+        var noteToWorker = '';       // v31: 個別宛先の作業者コード
+        var noteExtra = {};          // v31: グループへの追加指定 (コード -> true)
+        var cardOpen = {};           // v31: 工程カードの開閉 (コード -> true/false。未設定なら状態で自動)
+        var yardText = '';           // v31: ヤード自由記入の文
+        var yardTextZone = '';       // v31: ヤード自由記入の区画
+        // v31: 作業者の氏名 (中継 v28 の WORKER_NAMES と同じ)。連絡の送信者表示などに使う
+        var WORKER_NAMES = { K1: '藤沼貴史', K2: '三浦大樹', K3: '奥田成治', K4: '西川隆広', K5: '岡崎秀市', K6: '松崎大希', K7: '木村和寿', K8: '清野拓実', K9: '齋藤実', K10: '皆川寛樹', K11: '一色康平', K12: '山田颯斗', K13: '関恭吾', K14: '車田真司', K15: '石崎月都' };
+        var WORKER_SURNAMES = { K1: '藤沼', K2: '三浦', K3: '奥田', K4: '西川', K5: '岡崎', K6: '松崎', K7: '木村', K8: '清野', K9: '齋藤', K10: '皆川', K11: '一色', K12: '山田', K13: '関', K14: '車田', K15: '石崎' };
+        var ALL_WORKERS = ['K1', 'K2', 'K3', 'K4', 'K5', 'K6', 'K7', 'K8', 'K9', 'K10', 'K11', 'K12', 'K13', 'K14', 'K15'];
+        var NOTE_GROUP_MEMBERS = { yamada: ['K2', 'K8', 'K9', 'K10', 'K12', 'K13'], isshiki: ['K4', 'K5', 'K6', 'K11', 'K14', 'K15'] };
+        function workerNameLabel(code) { return code + (WORKER_NAMES[code] ? ' ' + WORKER_NAMES[code] : ''); }
+        function workerChipLabel(code) { return code + (WORKER_SURNAMES[code] ? ' ' + WORKER_SURNAMES[code] : ''); }
         var leadText = '';           // v27: 「リーダーへ連絡」欄に入力中の文字
         var sending = {};            // code -> bool
         var pendingAct = {};         // code -> 送信中の act (押したボタンだけを送信中表示にする)
@@ -1492,33 +1518,59 @@
 
         function isLeaderPage() { return WORKER === 'K8'; }
 
-        // ページ最上部の「リーダーからの連絡」帯。連絡が無い一般作業者のページでは
-        // 帯自体を出さない。K8 のページでは投稿フォームと削除ボタンを付けるため、
-        // 連絡が無くても帯 (「連絡はありません」+ フォーム) を出す。
+        // ページ最上部の「リーダーからのお知らせ」欄 (v31: 常時表示)。
+        // 中継が宛先で絞り込むため、自分のページには自分宛の連絡だけが並ぶ。
+        // K8 のページでは投稿フォーム (宛先の選択つき) と削除ボタンを付ける。
         function renderNoteBand() {
           var leader = isLeaderPage();
           var has = Object.prototype.toString.call(notes) === '[object Array]' && notes.length > 0;
-          if (!has && !leader) return '';
           var dis = !canWrite ? ' disabled' : '';
           var busyDis = isBusyKey('note') ? ' disabled' : '';
           var h = '<div class="note-band">';
-          h += '<div class="note-band-title">リーダーからの連絡</div>';
+          h += '<div class="note-band-title">リーダーからのお知らせ</div>';
           if (has) {
             notes.forEach(function (n) {
               h += '<div class="note-item"><span class="note-time">' + esc(n.time || n.hhmm || '') + '</span>' +
                 '<span class="note-text">' + esc(n.text || '') + '</span>';
+              if (n.to) h += '<span class="note-to">' + esc(n.to) + '</span>';
               if (leader) {
                 h += '<button type="button" class="note-del" data-note-del="' + esc(String(n.id)) + '"' + (dis || busyDis) + '>削除</button>';
               }
               h += '</div>';
             });
           } else {
-            h += '<div class="note-empty">連絡はありません</div>';
+            h += '<div class="note-empty">お知らせはありません</div>';
           }
           if (leader) {
-            h += '<div class="note-form"><input id="note-text" type="text" maxlength="200" autocomplete="off" placeholder="全員への連絡を入力（200字まで）" aria-label="全員への連絡" value="' + esc(noteText) + '"' + dis + '>' +
+            h += '<div class="note-form"><input id="note-text" type="text" maxlength="200" autocomplete="off" placeholder="連絡を入力（200字まで）" aria-label="連絡" value="' + esc(noteText) + '"' + dis + '>' +
               '<button type="button" class="note-send" id="note-send"' + (dis || busyDis) + '>投稿</button></div>';
             h += '<div class="note-count">' + noteText.length + ' / 200字</div>';
+            // 宛先: 全員 / 山田グループ / 一色グループ / 個別。グループには追加指定もできる
+            h += '<div class="to-row"><span class="to-label">宛先</span><span class="to-chips" role="group" aria-label="宛先">';
+            [['all', '全員'], ['yamada', '山田グループ'], ['isshiki', '一色グループ'], ['pick', '個別']].forEach(function (b) {
+              var sel = noteTo === b[0];
+              h += '<button type="button" class="proc-chip' + (sel ? ' selected' : '') + '" data-note-to="' + b[0] + '" aria-pressed="' + (sel ? 'true' : 'false') + '"' + dis + '>' + b[1] + '</button>';
+            });
+            h += '</span></div>';
+            if (noteTo === 'pick') {
+              h += '<div class="to-row"><span class="to-label">相手</span><span class="to-chips" role="group" aria-label="個別の宛先">';
+              ALL_WORKERS.forEach(function (c) {
+                if (c === 'K8') return;
+                var sel = noteToWorker === c;
+                h += '<button type="button" class="proc-chip' + (sel ? ' selected' : '') + '" data-note-pick="' + c + '" aria-pressed="' + (sel ? 'true' : 'false') + '"' + dis + '>' + esc(workerChipLabel(c)) + '</button>';
+              });
+              h += '</span></div>';
+            }
+            if (noteTo === 'yamada' || noteTo === 'isshiki') {
+              var members = NOTE_GROUP_MEMBERS[noteTo];
+              h += '<div class="to-row"><span class="to-label">追加</span><span class="to-chips" role="group" aria-label="追加する人">';
+              ALL_WORKERS.forEach(function (c) {
+                if (c === 'K8' || members.indexOf(c) >= 0) return;
+                var sel = !!noteExtra[c];
+                h += '<button type="button" class="proc-chip' + (sel ? ' selected' : '') + '" data-note-extra="' + c + '" aria-pressed="' + (sel ? 'true' : 'false') + '"' + dis + '>' + esc(workerChipLabel(c)) + '</button>';
+              });
+              h += '</span></div>';
+            }
           }
           h += '</div>';
           return h;
@@ -1539,9 +1591,32 @@
             sendBtn.addEventListener('click', function () {
               var text = (input ? input.value : noteText).trim();
               if (!text) { showToast('連絡の内容を入力してください。', true); return; }
-              callNoteRelay('note', 'add', { text: text.slice(0, 200) }, 'note', '✓ 連絡を投稿しました', function () { noteText = ''; });
+              var to = 'all', extra = '';
+              if (noteTo === 'pick') {
+                if (!noteToWorker) { showToast('個別の宛先を選んでください。', true); return; }
+                to = noteToWorker;
+              } else if (noteTo === 'yamada' || noteTo === 'isshiki') {
+                to = noteTo;
+                extra = Object.keys(noteExtra).filter(function (c) { return noteExtra[c]; }).join(',');
+              }
+              callNoteRelay('note', 'add', { text: text.slice(0, 200), to: to, extra: extra }, 'note', '✓ 連絡を投稿しました', function () {
+                noteText = ''; noteTo = 'all'; noteToWorker = ''; noteExtra = {};
+              });
             });
           }
+          Array.prototype.forEach.call(noteEl.querySelectorAll('[data-note-to]'), function (chip) {
+            chip.addEventListener('click', function () { noteTo = chip.getAttribute('data-note-to'); render(); });
+          });
+          Array.prototype.forEach.call(noteEl.querySelectorAll('[data-note-pick]'), function (chip) {
+            chip.addEventListener('click', function () { noteToWorker = chip.getAttribute('data-note-pick'); render(); });
+          });
+          Array.prototype.forEach.call(noteEl.querySelectorAll('[data-note-extra]'), function (chip) {
+            chip.addEventListener('click', function () {
+              var c = chip.getAttribute('data-note-extra');
+              if (noteExtra[c]) delete noteExtra[c]; else noteExtra[c] = true;
+              render();
+            });
+          });
           Array.prototype.forEach.call(noteEl.querySelectorAll('[data-note-del]'), function (btn) {
             btn.addEventListener('click', function () {
               callNoteRelay('note', 'del', { id: btn.getAttribute('data-note-del') }, 'note', '✓ 連絡を削除しました', null);
@@ -1564,7 +1639,7 @@
             h += '</div>';
             if (Object.prototype.toString.call(leadMsgs) === '[object Array]' && leadMsgs.length > 0) {
               leadMsgs.forEach(function (m) {
-                h += '<div class="lead-item"><span class="lead-from">' + esc(m.from || '') + ' ' + esc(m.hhmm || '') + '</span>' +
+                h += '<div class="lead-item"><span class="lead-from">' + esc(workerNameLabel(m.from || '')) + ' ' + esc(m.hhmm || '') + '</span>' +
                   '<span class="note-text">' + esc(m.text || '') + '</span>' +
                   '<button type="button" class="lead-done-btn" data-lead-done="' + esc(String(m.id)) + '"' + (dis || (isBusyKey('lead') ? ' disabled' : '')) + '>対応済み</button></div>';
               });
@@ -1930,10 +2005,18 @@
           }
 
           var justDone = (justDoneCode === stage.code && (Date.now() - justDoneAt < 4000)) ? ' just-done' : '';
+          // v31: 工程カードのタブ化。見出しバーだけの細い表示が基本で、タップで
+          // 通常サイズに開く。作業中・中断・修正中は自動で開き、手で開閉したら
+          // その選択 (cardOpen) を再描画後も保つ。
+          var autoOpen = (state === 'working' || state === 'interrupted' || state === 'fixing');
+          var isOpen = (stage.code in cardOpen) ? !!cardOpen[stage.code] : autoOpen;
           var h = '<section class="card ' + (state === 'fixing' ? 'working' : state) + (stage.code === 'oven' ? ' auto-card' : '') + justDone + '" style="--stage:' + stage.color + ';--stage-rgb:' + stage.rgb + '">';
-          h += '<div class="card-head"><span class="stage-dot" aria-hidden="true"></span><span class="stage-name">' + esc(stage.name) + '</span>';
+          h += '<div class="card-head" data-card-toggle="' + stage.code + '" role="button" aria-expanded="' + (isOpen ? 'true' : 'false') + '"><span class="stage-dot" aria-hidden="true"></span><span class="stage-name">' + esc(stage.name) + '</span>';
           if (stage.frame) h += '<span class="frame-badge">' + esc(stage.frame) + '</span>';
-          h += '<span class="status-pill ' + pillClass + '">' + esc(pillText) + '</span></div>';
+          if (stage.code !== 'mod' && r && r.model) h += '<span class="head-work">' + esc(workLabel(r)) + '</span>';
+          h += '<span class="status-pill ' + pillClass + '">' + esc(pillText) + '</span>';
+          h += '<span class="card-toggle" aria-hidden="true">' + (isOpen ? '▾' : '▸') + '</span></div>';
+          var headEnd = h.length;
 
           if (stage.code === 'mod') {
             // 改造は複数台同時作業: ボード行の本体ではなく、中継リスト＋フォームで描く
@@ -2024,6 +2107,7 @@
             }
             h += undoBtn;
           }
+          h = h.slice(0, headEnd) + '<div class="card-body' + (isOpen ? '' : ' collapsed') + '">' + h.slice(headEnd) + '</div>';
           h += '</section>';
           return h;
         }
@@ -3125,18 +3209,20 @@
         var BRING_YARD_YELLOW = 3; // ストックヤードの信号 (既定): 使われている区画がこの数で黄 (自動判定)
         var BRING_YARD_RED = 4; // ストックヤードの信号 (既定): 使われている区画がこの数で赤 (自動判定)
 
+        // v31: 希望時刻は24時間・30分刻み (24時間運用に合わせる)
         function bringTimeOptions() {
           var list = [];
-          for (var hh = 5; hh <= 21; hh++) {
-            [0, 15, 30, 45].forEach(function (mm) { list.push(pad2(hh) + ':' + pad2(mm)); });
+          for (var hh = 0; hh <= 23; hh++) {
+            [0, 30].forEach(function (mm) { list.push(pad2(hh) + ':' + pad2(mm)); });
           }
           return list;
         }
-        // 希望時刻の初期値: いまから一番近い次の15分刻み
+        // 希望時刻の初期値: いまから一番近い次の30分刻み (日をまたぐときは 00:00)
         function defaultBringTime() {
           var times = bringTimeOptions();
           var d = new Date();
-          var target = Math.ceil((d.getHours() * 60 + d.getMinutes() + 1) / 15) * 15;
+          var target = Math.ceil((d.getHours() * 60 + d.getMinutes() + 1) / 30) * 30;
+          if (target >= 1440) return times[0];
           for (var i = 0; i < times.length; i++) {
             var p = times[i].split(':');
             if ((+p[0]) * 60 + (+p[1]) >= target) return times[i];
@@ -3467,7 +3553,7 @@
           var dis = !canWrite ? ' disabled' : '';
           var bJust = (justDoneCode === 'bring' && (Date.now() - justDoneAt < 4000)) ? ' just-done' : '';
           var h = '<section class="card' + bJust + '" style="--stage:' + BRING_STAGE.color + ';--stage-rgb:' + BRING_STAGE.rgb + '">';
-          h += '<div class="card-head"><span class="stage-dot" aria-hidden="true"></span><span class="stage-name">持ってきてほしい</span>';
+          h += '<div class="card-head"><span class="stage-dot" aria-hidden="true"></span><span class="stage-name">大型ワーク搬入</span>';
           if (Array.isArray(bringReq)) {
             h += '<span class="status-pill empty">依頼 ' + bringReq.length + '件</span>';
           }
@@ -3489,7 +3575,7 @@
           // ワークの入力は工程カードの手入力と同じ形 (機種セレクト/型式/区分/機番の1行) に統一。
           // 旧来の機種チップ+自由文の独自UIはやめ、見た目と操作を手入力に揃える。
           if (!bringForm.time) bringForm.time = defaultBringTime();
-          h += '<div class="cand-label">持ってきてほしいワーク</div>';
+          h += '<div class="cand-label">搬入するワーク</div>';
           h += '<div class="manual-grid">' +
             '<div><label for="b-model">機種</label>' +
             '<select id="b-model" data-b-field="model">' +
@@ -3544,13 +3630,13 @@
               });
               h += '</div>';
               var selZone = bringDoneZone[key] || '';
-              var confirmLabel = selZone === '直載せ' ? '直載せで持ってきた'
-                : selZone ? '区画' + selZone + 'で持ってきた' : '区画なしで持ってきた';
+              var confirmLabel = selZone === '直載せ' ? '直載せで搬入完了'
+                : selZone ? '区画' + selZone + 'に搬入完了' : '区画なしで搬入完了';
               var doneSendUi = actUi(key, 'done', BICON.check + confirmLabel);
               h += '<button type="button" class="btn btn-sub btn-done' + doneSendUi.cls + '" data-b-done-send="' + idx + '"' + (doneSendUi.dis || dis) + '>' + doneSendUi.html + '</button>';
               h += '<button type="button" class="btn-clear" data-b-zone-cancel="1">やめる</button></div>';
             } else {
-              var doneUi = actUi(key, 'done', BICON.check + '持ってきた');
+              var doneUi = actUi(key, 'done', BICON.check + '搬入完了');
               h += '<button type="button" class="btn btn-sub btn-done' + doneUi.cls + '" data-b-done="' + idx + '"' + (doneUi.dis || dis) + '>' + doneUi.html + '</button>';
             }
             if (bringEditKey === key) {
@@ -3617,6 +3703,18 @@
           });
           h += '</div><div class="yard-dir">北</div></div>';
           h += '<div class="free-note">空いている区画を押すと、上のフォームの機種・型式・区分・機番でその区画に追加します。</div>';
+          // v31: 自由記入。ワークが決まっていない置き場の使用も、そのまま書いて区画に置ける。
+          // 外すときは上の一覧の「区画から外す」で同じように外せる。
+          h += '<div class="manual-label">自由記入（区画に直接書く）</div>';
+          h += '<div class="free-custom"><input id="b-yard-text" data-b-yardtext="1" type="text" autocomplete="off" placeholder="例：HD1500 フレーム置き場として使用中" aria-label="ヤード自由記入" value="' + esc(yardText) + '"' + dis + '></div>';
+          h += '<div class="zone-chips" role="group" aria-label="自由記入の区画">';
+          ['①', '②', '③', '④'].forEach(function (z) {
+            var sel = yardTextZone === z;
+            h += '<button type="button" class="proc-chip' + (sel ? ' selected' : '') + '" data-b-yardzone="' + z + '" aria-pressed="' + (sel ? 'true' : 'false') + '"' + dis + '>' + z + '</button>';
+          });
+          h += '</div>';
+          var ytUi = actUi('bring-yardtext', 'yardadd', 'この内容で区画に置く');
+          h += '<button type="button" class="btn btn-sub btn-start' + ytUi.cls + '" data-b-yardtext-add="1"' + (ytUi.dis || dis) + '>' + ytUi.html + '</button>';
           h += '<div class="manual-label">信号の上書き</div>';
           var sigAutoUi = actUi('bring-signal', 'auto', '自動に戻す');
           var sigRedUi = actUi('bring-signal', 'red', '赤にする');
@@ -3747,7 +3845,7 @@
               var key = bringWorkKey(w);
               var z = bringDoneZone[key] || '';
               callBringRelay('done', { model: w.model, kubun: w.kubun, kiban: w.kiban },
-                z ? { zone: z } : null, key, '✓ 持ってきた にしました', null, function () {
+                z ? { zone: z } : null, key, '✓ 搬入完了にしました', null, function () {
                   bringDonePickKey = null;
                   delete bringDoneZone[key];
                 });
@@ -3806,6 +3904,27 @@
                 'bring-yard', '✓ ヤードに追加しました');
             });
           });
+          // v31: 自由記入 (文 + 区画 -> yardadd の text として送る)
+          var ytInput = bringEl.querySelector('[data-b-yardtext]');
+          if (ytInput) {
+            ytInput.addEventListener('input', function () { yardText = ytInput.value; });
+          }
+          Array.prototype.forEach.call(bringEl.querySelectorAll('[data-b-yardzone]'), function (chip) {
+            chip.addEventListener('click', function () {
+              yardTextZone = chip.getAttribute('data-b-yardzone');
+              render();
+            });
+          });
+          var ytAdd = bringEl.querySelector('[data-b-yardtext-add]');
+          if (ytAdd) {
+            ytAdd.addEventListener('click', function () {
+              var t = (ytInput ? ytInput.value : yardText).trim();
+              if (!t) { vibrate('error'); showToast('内容を入力してください。', true); return; }
+              if (!yardTextZone) { vibrate('error'); showToast('区画を選んでください。', true); return; }
+              callBringRelay('yardadd', null, { text: t.slice(0, 40), zone: yardTextZone },
+                'bring-yardtext', '✓ 区画に置きました', null, function () { yardText = ''; });
+            });
+          }
           // 信号の上書き
           Array.prototype.forEach.call(bringEl.querySelectorAll('[data-b-signal]'), function (btn) {
             btn.addEventListener('click', function () {
@@ -4911,6 +5030,17 @@
               var w = airChainWork(parseRow(airStage.row));
               if (!w) return;
               callRelay(pmStage, 'start', w);
+            });
+          });
+          // v31: 見出しバーのタップで工程カードを開閉する (選択は cardOpen に残す)
+          Array.prototype.forEach.call(cardsEl.querySelectorAll('[data-card-toggle]'), function (hd) {
+            hd.addEventListener('click', function () {
+              var code = hd.getAttribute('data-card-toggle');
+              var sec = hd.parentElement;
+              var body = sec ? sec.querySelector('.card-body') : null;
+              var nowCollapsed = body ? body.classList.contains('collapsed') : true;
+              cardOpen[code] = nowCollapsed;
+              render();
             });
           });
           // 改造カード: ワークごとの完了ボタン (中継リストのそのワークを完了にする)
