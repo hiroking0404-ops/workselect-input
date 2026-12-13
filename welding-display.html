@@ -553,13 +553,14 @@
       list.innerHTML = '<div class="empty-state">搬入ワークの搭載順はまだありません</div>';
       return;
     }
-    items.forEach(function(o, i){
+    items.forEach(function(o){
       var d = document.createElement("div");
       d.className = "order-item";
+      var rank = queue.indexOf(o) + 1; /* 全体の搭載順での順位（搬入分だけで数え直さない） */
       var state = o.state && o.state !== "待機" ? '<span class="order-state">' + esc(o.state) + '</span>' : "";
-      var next = i === 0 ? '<span class="order-next">次に搭載</span>' : "";
+      var next = rank === 1 ? '<span class="order-next">次に搭載</span>' : "";
       d.innerHTML =
-        '<span class="order-no mono">' + (i + 1) + '</span>' +
+        '<span class="order-no mono">' + rank + '</span>' +
         '<div><div class="order-machine">' + esc(o.model) +
         (o.section ? '<span class="sec">' + esc(o.section) + '</span>' : '') +
         '</div><div class="order-num">号機 <span class="mono">' + esc(o.no || "―") + '</span></div></div>' +
