@@ -712,6 +712,8 @@
         display: inline-block; margin-top: 8px; font-size: 15px; font-weight: 900;
         color: #1d1503; background: var(--amber); border-radius: 8px; padding: 4px 10px;
       }
+      .ack-line { margin-top: 8px; font-size: 14px; font-weight: 800; color: var(--ink-dim); }
+      .ack-line.acked { color: #7ee2a0; }
       .yard-signal {
         margin-top: 10px; border-radius: 12px; padding: 14px;
         font-size: 19px; font-weight: 900; line-height: 1.4;
@@ -3425,7 +3427,7 @@
           var map = tabColMap(rows, {
             date: ['登録日', '日付'], model: ['機種'], kubun: ['区分'],
             kiban: ['機番', '号機'], time: ['希望時刻', '希望'], prev: ['変更前'],
-            memo: ['メモ', '備考'], status: ['状態'], worker: ['登録者', '担当']
+            memo: ['メモ', '備考'], status: ['状態'], worker: ['登録者', '担当'], ack: ['確認']
           });
           if (!map || map.cols.model < 0) return 'missing';
           var cols = map.cols;
@@ -3444,7 +3446,8 @@
               time: timeText(row, cols.time),
               prev: timeText(row, cols.prev),
               memo: cols.memo >= 0 ? cellVal(row, cols.memo) : '',
-              worker: cols.worker >= 0 ? cellVal(row, cols.worker) : ''
+              worker: cols.worker >= 0 ? cellVal(row, cols.worker) : '',
+              ack: cols.ack >= 0 ? cellVal(row, cols.ack) : ''
             });
           }
           list.sort(function (a, b) {
@@ -3717,6 +3720,12 @@
               '<span class="bring-time">希望 ' + esc(w.time || '―') + '</span></div>';
             if (w.prev && w.prev !== w.time) {
               h += '<span class="bring-changed">変更あり（変更前 ' + esc(w.prev) + '）</span>';
+            }
+            // v35: 大型班の「了解」状態 (中継v32のJ列「確認」)
+            if (w.ack) {
+              h += '<div class="ack-line acked">✓ 大型班が確認しました（' + esc(w.ack) + '）</div>';
+            } else {
+              h += '<div class="ack-line">大型班の確認待ち</div>';
             }
             var meta = [];
             if (w.memo) meta.push(esc(w.memo));
