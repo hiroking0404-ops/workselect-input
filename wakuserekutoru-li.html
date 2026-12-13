@@ -857,11 +857,11 @@
         <p class="loading" id="loadingMsg">現在状況を読み込んでいます…</p>
       </main>
 
-      <div id="refillArea"></div>
 
-      <div id="bringArea"></div>
 
       <div id="freeArea"></div>
+
+      <div id="bringArea"></div>
 
       <div id="reportArea"></div>
 
@@ -1070,6 +1070,7 @@
         var cardOpen = {};           // v31: 工程カードの開閉 (コード -> true/false。未設定なら状態で自動)
         var yardText = '';           // v31: ヤード自由記入の文
         var yardTextZone = '';       // v31: ヤード自由記入の区画
+        var yardEntryZone = '';      // v33: 区画図で入力パネルを開いている区画 ('' = 閉じている)
         // v31: 作業者の氏名 (中継 v28 の WORKER_NAMES と同じ)。連絡の送信者表示などに使う
         var WORKER_NAMES = { K1: '藤沼貴史', K2: '三浦大樹', K3: '奥田成治', K4: '西川隆広', K5: '岡崎秀市', K6: '松崎大希', K7: '木村和寿', K8: '清野拓実', K9: '齋藤実', K10: '皆川寛樹', K11: '一色康平', K12: '山田颯斗', K13: '関恭吾', K14: '車田真司', K15: '石崎月都' };
         var WORKER_SURNAMES = { K1: '藤沼', K2: '三浦', K3: '奥田', K4: '西川', K5: '岡崎', K6: '松崎', K7: '木村', K8: '清野', K9: '齋藤', K10: '皆川', K11: '一色', K12: '山田', K13: '関', K14: '車田', K15: '石崎' };
@@ -1912,12 +1913,6 @@
 
         function render() {
           var savedInput = saveActiveInput();
-          // The refill card renders even before the sheet loads (loading state);
-          // its buttons follow the refill row's state once data arrives.
-          if (refillEl) {
-            refillEl.innerHTML = renderRefillCard();
-            bindRefillEvents();
-          }
           // v27: リーダーからの連絡の帯 (キューの上)。中継のリストに依存するので、
           // 現在状況シートの読み込み前でも描く。
           if (noteEl) {
@@ -1956,9 +1951,12 @@
             html += renderCard(stage);
             // ショットは入力カードを持たない自動工程: 搭載の直後に表示専用の細い帯を出す
             if (stage.code === 'load') html += renderShotBand();
+            // v33: 塗料交換は塗装ブースの直後にタブとして並べる
+            if (stage.code === 'booth') html += renderRefillCard();
           });
           cardsEl.innerHTML = html;
           bindCardEvents();
+          bindRefillEvents();
           restoreActiveInput(savedInput);
         }
 
@@ -1996,6 +1994,28 @@
             return '<div class="worker-badge other">' + esc(w) + (mode === 'preset' ? ' が設定' : ' が作業中') + '</div>';
           }
           return '<div class="worker-badge">作業者：' + esc(w) + '</div>';
+        }
+
+        // v33: カードのタブ化の共通処理。開閉の既定はカードごとの autoOpen、
+        // 手で開閉したら cardOpen に残して再描画後も保つ。
+        function cardIsOpen(code, autoOpen) {
+          return (code in cardOpen) ? !!cardOpen[code] : !!autoOpen;
+        }
+        function wrapCardBody(h, headEnd, isOpen) {
+          return h.slice(0, headEnd) + '<div class="card-body' + (isOpen ? '' : ' collapsed') + '">' + h.slice(headEnd) + '</div>';
+        }
+        function bindCardToggles(rootEl) {
+          if (!rootEl) return;
+          Array.prototype.forEach.call(rootEl.querySelectorAll('[data-card-toggle]'), function (hd) {
+            hd.addEventListener('click', function () {
+              var code = hd.getAttribute('data-card-toggle');
+              var sec = hd.parentElement;
+              var body = sec ? sec.querySelector('.card-body') : null;
+              var nowCollapsed = body ? body.classList.contains('collapsed') : true;
+              cardOpen[code] = nowCollapsed;
+              render();
+            });
+          });
         }
 
         function renderCard(stage) {
@@ -2132,7 +2152,7 @@
             }
             h += undoBtn;
           }
-          h = h.slice(0, headEnd) + '<div class="card-body' + (isOpen ? '' : ' collapsed') + '">' + h.slice(headEnd) + '</div>';
+          h = wrapCardBody(h, headEnd, isOpen);
           h += '</section>';
           return h;
         }
@@ -2537,9 +2557,13 @@
           else if (state === 'interrupted') pillText = '中断（不具合）';
 
           var refillJust = (justDoneCode === 'refill' && (Date.now() - justDoneAt < 4000)) ? ' just-done' : '';
+          // v33: 塗料交換もタブ化 (交換中・中断中は自動で開く)
+          var refillOpen = cardIsOpen('refill', state === 'working' || state === 'interrupted');
           var h = '<section class="card ' + cardCls + refillJust + '" style="--stage:' + REFILL.color + ';--stage-rgb:' + REFILL.rgb + '">';
-          h += '<div class="card-head"><span class="stage-dot" aria-hidden="true"></span><span class="stage-name">塗料交換</span>';
-          h += '<span class="status-pill ' + pillClass + '">' + esc(pillText) + '</span></div>';
+          h += '<div class="card-head" data-card-toggle="refill" role="button" aria-expanded="' + (refillOpen ? 'true' : 'false') + '"><span class="stage-dot" aria-hidden="true"></span><span class="stage-name">塗料交換</span>';
+          h += '<span class="status-pill ' + pillClass + '">' + esc(pillText) + '</span>';
+          h += '<span class="card-toggle" aria-hidden="true">' + (refillOpen ? '▾' : '▸') + '</span></div>';
+          var refillHeadEnd = h.length;
 
           if ((state === 'working' || state === 'interrupted') && r) {
             var elapsed = r.elapsed != null ? r.elapsed : elapsedFromStart(r.start);
@@ -2571,13 +2595,16 @@
             h += '<button type="button" class="btn btn-resume' + rResUi.cls + '" data-r-act="res"' + (rResUi.dis || (!canWrite ? ' disabled' : '')) + '>' + rResUi.html + '</button>' +
               '<button type="button" class="btn btn-sub btn-done' + rDoneUi2.cls + '" data-r-act="done"' + (rDoneUi2.dis || (!canWrite ? ' disabled' : '')) + '>' + rDoneUi2.html + '</button>';
           }
+          h = wrapCardBody(h, refillHeadEnd, refillOpen);
           h += '</section>';
           return h;
         }
 
         function bindRefillEvents() {
-          if (!refillEl || (WORKER !== 'K12' && WORKER !== 'K10')) return;
-          var btns = refillEl.querySelectorAll('[data-r-act]');
+          // v33: 塗料交換カードは工程カード群 (cardsEl) の中にある。
+          // 共同作業者チップは bindCardEvents 側の bindCoPickerEvents(cardsEl) が担う。
+          if (!cardsEl || (WORKER !== 'K12' && WORKER !== 'K10')) return;
+          var btns = cardsEl.querySelectorAll('[data-r-act]');
           Array.prototype.forEach.call(btns, function (btn) {
             btn.addEventListener('click', function () {
               // st=refill で送る。機種・区分・機番は送らない (work=null)。
@@ -2587,7 +2614,6 @@
               callRelay(REFILL, rAct, null, null, null, w2 || null);
             });
           });
-          bindCoPickerEvents(refillEl);
         }
 
         // 共同作業者のトグル・チップのバインド (v26)。対象エリア (工程カード群
@@ -2681,8 +2707,11 @@
           var dis = !canWrite ? ' disabled' : '';
           var man = freeManual;
           var freeJust = (justDoneCode === 'free' && (Date.now() - justDoneAt < 4000)) ? ' just-done' : '';
+          // v33: 自由記録もタブ化 (記録中は自動で開く)
+          var freeOpen = cardIsOpen('free', !!freeActive);
           var h = '<section class="card' + freeJust + '" style="--stage:' + FREE_STAGE.color + ';--stage-rgb:' + FREE_STAGE.rgb + '">';
-          h += '<div class="card-head"><span class="stage-dot" aria-hidden="true"></span><span class="stage-name">自由記録</span>' + (freeActive ? '<span class="status-pill working">作業中</span>' : '') + '</div>';
+          h += '<div class="card-head" data-card-toggle="free" role="button" aria-expanded="' + (freeOpen ? 'true' : 'false') + '"><span class="stage-dot" aria-hidden="true"></span><span class="stage-name">自由記録</span>' + (freeActive ? '<span class="status-pill working">作業中</span>' : '') + '<span class="card-toggle" aria-hidden="true">' + (freeOpen ? '▾' : '▸') + '</span></div>';
+          var freeHeadEnd = h.length;
           h += '<div class="free-note">ライン外の作業用・記録だけ残ります</div>';
           if (freeActive) {
             var faLabel = workLabel(freeActive);
@@ -2781,6 +2810,7 @@
           } else {
             h += '<button type="button" class="btn btn-start' + fStartUi.cls + '" data-f-act="start"' + (fStartUi.dis || dis) + '>' + fStartUi.html + '</button>';
           }
+          h = wrapCardBody(h, freeHeadEnd, freeOpen);
           h += '</section>';
           return h;
         }
@@ -2866,6 +2896,7 @@
 
         function bindFreeEvents() {
           if (!freeEl) return;
+          bindCardToggles(freeEl);
           var chips = freeEl.querySelectorAll('[data-fproc]');
           Array.prototype.forEach.call(chips, function (chip) {
             chip.addEventListener('click', function () {
@@ -3620,21 +3651,26 @@
         function renderBringCard() {
           var dis = !canWrite ? ' disabled' : '';
           var bJust = (justDoneCode === 'bring' && (Date.now() - justDoneAt < 4000)) ? ' just-done' : '';
+          // v33: 大型ワーク搬入もタブ化
+          var bringOpen = cardIsOpen('bring', false);
           var h = '<section class="card' + bJust + '" style="--stage:' + BRING_STAGE.color + ';--stage-rgb:' + BRING_STAGE.rgb + '">';
-          h += '<div class="card-head"><span class="stage-dot" aria-hidden="true"></span><span class="stage-name">大型ワーク搬入</span>';
+          h += '<div class="card-head" data-card-toggle="bring" role="button" aria-expanded="' + (bringOpen ? 'true' : 'false') + '"><span class="stage-dot" aria-hidden="true"></span><span class="stage-name">大型ワーク搬入</span>';
           if (Array.isArray(bringReq)) {
             h += '<span class="status-pill empty">依頼 ' + bringReq.length + '件</span>';
           }
-          h += '</div>';
+          h += '<span class="card-toggle" aria-hidden="true">' + (bringOpen ? '▾' : '▸') + '</span></div>';
+          var bringHeadEnd = h.length;
 
           // タブがまだ無い (中継の貼り付け前) 間は「準備中」だけを出す
           if (bringReq === 'missing' || bringYard === 'missing') {
             h += '<div class="bring-ready">準備中</div>';
+            h = wrapCardBody(h, bringHeadEnd, bringOpen);
             h += '</section>';
             return h;
           }
           if (!Array.isArray(bringReq) || !Array.isArray(bringYard)) {
             h += '<div class="bring-ready">読み込み中…</div>';
+            h = wrapCardBody(h, bringHeadEnd, bringOpen);
             h += '</section>';
             return h;
           }
@@ -3750,26 +3786,7 @@
           // 区画図グリッド: 実際の配置 (左上①・右上②・左下③・右下④／上が南・下が北) をそのまま入力欄にする。
           // 空き区画を押すと上のフォームのワークをその区画へ yardadd する。使用中の区画はセルに
           // ワークを表示するだけで、区画から外す操作は従来どおり上の一覧側で行う。
-          h += '<div class="manual-label">ヤードへ直接追加（大型以外のワークもここで記入）</div>';
-          h += '<div class="manual-grid">' +
-            '<div><label for="y-model">機種</label>' +
-            '<select id="y-model" data-y-field="model">' +
-            '<option value="">選択</option>' +
-            ['HD', 'HM', 'WA', 'WD', 'GD', 'WT', 'HS'].map(function (m) {
-              return '<option value="' + m + '"' + (yardForm.model === m ? ' selected' : '') + '>' + m + '</option>';
-            }).join('') +
-            '</select></div>' +
-            '<div><label for="y-gata">型式</label>' +
-            '<input id="y-gata" data-y-field="gata" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="数字" value="' + esc(yardForm.gata) + '"></div>' +
-            '<div><label for="y-kubun">区分</label>' +
-            '<select id="y-kubun" data-y-field="kubun">' +
-            ['F', 'R', '―'].map(function (k) {
-              return '<option value="' + k + '"' + (yardForm.kubun === k ? ' selected' : '') + '>' + k + '</option>';
-            }).join('') +
-            '</select></div>' +
-            '<div><label for="y-kiban">機番</label>' +
-            '<input id="y-kiban" data-y-field="kiban" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="数字" value="' + esc(yardForm.kiban) + '"></div>' +
-            '</div>';
+          h += '<div class="manual-label">ヤード区画図（区画を押すと入力できます）</div>';
           var yardByZone = {};
           bringYard.forEach(function (w) { if (w.zone) (yardByZone[w.zone] = yardByZone[w.zone] || []).push(w); });
           var yardUi = actUi('bring-yard', 'yardadd', '');
@@ -3779,9 +3796,9 @@
             var ws = yardByZone[z] || [];
             if (ws.length) {
               var wlabel = esc(workLabel(ws[0])) + (ws.length > 1 ? ' ＋' + (ws.length - 1) + '件' : '');
-              h += '<div class="yard-cell used"><span class="yard-cell-zone">' + z + '</span>' +
+              h += '<button type="button" class="yard-cell used" data-b-yardcell="' + z + '" aria-label="区画' + z + 'へ追加"><span class="yard-cell-zone">' + z + '</span>' +
                 '<span class="yard-cell-work">' + wlabel + '</span>' +
-                '<span class="yard-cell-state">使用中</span></div>';
+                '<span class="yard-cell-state">使用中</span></button>';
             } else {
               h += '<button type="button" class="yard-cell free' + yardUi.cls + '" data-b-yardcell="' + z + '"' + (yardUi.dis || dis) + ' aria-label="区画' + z + 'へ追加">' +
                 '<span class="yard-cell-zone">' + z + '</span>' +
@@ -3789,7 +3806,32 @@
             }
           });
           h += '</div><div class="yard-dir">北</div></div>';
-          h += '<div class="free-note">空いている区画を押すと、このフォームのワークをその区画に追加します。4区画すべて埋まっていると大型ワークは置けないので、その場合は直接搭載になります。</div>';
+          h += '<div class="free-note">区画を押すと、その区画へ置くワーク（機種・型式・区分・機番）を入力できます。大型以外のワークもここで記入します。4区画すべて埋まっていると大型ワークは置けないので、その場合は直接搭載になります。</div>';
+          if (yardEntryZone) {
+            h += '<div class="manual-label">区画' + yardEntryZone + 'へ置くワーク</div>';
+            h += '<div class="manual-grid">' +
+              '<div><label for="y-model">機種</label>' +
+              '<select id="y-model" data-y-field="model">' +
+              '<option value="">選択</option>' +
+              ['HD', 'HM', 'WA', 'WD', 'GD', 'WT', 'HS'].map(function (m) {
+                return '<option value="' + m + '"' + (yardForm.model === m ? ' selected' : '') + '>' + m + '</option>';
+              }).join('') +
+              '</select></div>' +
+              '<div><label for="y-gata">型式</label>' +
+              '<input id="y-gata" data-y-field="gata" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="数字" value="' + esc(yardForm.gata) + '"></div>' +
+              '<div><label for="y-kubun">区分</label>' +
+              '<select id="y-kubun" data-y-field="kubun">' +
+              ['F', 'R', '―'].map(function (k) {
+                return '<option value="' + k + '"' + (yardForm.kubun === k ? ' selected' : '') + '>' + k + '</option>';
+              }).join('') +
+              '</select></div>' +
+              '<div><label for="y-kiban">機番</label>' +
+              '<input id="y-kiban" data-y-field="kiban" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="数字" value="' + esc(yardForm.kiban) + '"></div>' +
+              '</div>';
+            var yeUi = actUi('bring-yard', 'yardadd', '区画' + yardEntryZone + 'に置く');
+            h += '<button type="button" class="btn btn-start' + yeUi.cls + '" data-b-yardentry-add="1"' + (yeUi.dis || dis) + '>' + yeUi.html + '</button>';
+            h += '<button type="button" class="btn-clear" data-b-yardentry-cancel="1">やめる</button>';
+          }
           // v31: 自由記入。ワークが決まっていない置き場の使用も、そのまま書いて区画に置ける。
           // 外すときは上の一覧の「区画から外す」で同じように外せる。
           h += '<div class="manual-label">自由記入（区画に直接書く）</div>';
@@ -3812,6 +3854,7 @@
           h += '<button type="button" class="btn btn-sub btn-fix' + sigYellowUi.cls + '" data-b-signal="yellow"' + (sigYellowUi.dis || dis) + '>' + sigYellowUi.html + '</button>';
           h += '<button type="button" class="btn btn-sub btn-done' + sigBlueUi.cls + '" data-b-signal="blue"' + (sigBlueUi.dis || dis) + '>' + sigBlueUi.html + '</button>';
 
+          h = wrapCardBody(h, bringHeadEnd, bringOpen);
           h += '</section>';
           return h;
         }
@@ -3865,6 +3908,7 @@
 
         function bindBringEvents() {
           if (!bringEl) return;
+          bindCardToggles(bringEl);
           // フォームの入力: 入力中は再描画せず値だけ保持する (既存フォームと同じ流儀)。
           // 型式・機番は手入力と同じく数字だけに絞る。
           Array.prototype.forEach.call(bringEl.querySelectorAll('[data-b-field]'), function (f) {
@@ -3992,18 +4036,30 @@
               }
             });
           });
-          // ヤードへ直接追加: 区画図の空きセルを押すと、その区画へヤードフォームのワークを追加する
+          // v33: 区画図のセルを押すと、その区画の入力パネルを開く (機種・型式・区分・機番)
           Array.prototype.forEach.call(bringEl.querySelectorAll('[data-b-yardcell]'), function (cell) {
             cell.addEventListener('click', function () {
-              if (!yardForm.model || !yardForm.gata) {
-                vibrate('error');
-                showToast('先にヤードのフォームへワークを入力してください（機種と型式）', true);
-                return;
-              }
-              callBringRelay('yardadd', yardFormWork(), { zone: cell.getAttribute('data-b-yardcell') },
-                'bring-yard', '✓ ヤードに追加しました');
+              var z = cell.getAttribute('data-b-yardcell');
+              yardEntryZone = (yardEntryZone === z) ? '' : z;
+              render();
             });
           });
+          var yeAdd = bringEl.querySelector('[data-b-yardentry-add]');
+          if (yeAdd) {
+            yeAdd.addEventListener('click', function () {
+              if (!yardForm.model || !yardForm.gata) {
+                vibrate('error');
+                showToast('機種と型式を入力してください', true);
+                return;
+              }
+              callBringRelay('yardadd', yardFormWork(), { zone: yardEntryZone },
+                'bring-yard', '✓ 区画' + yardEntryZone + 'に置きました', null, function () { yardEntryZone = ''; });
+            });
+          }
+          var yeCancel = bringEl.querySelector('[data-b-yardentry-cancel]');
+          if (yeCancel) {
+            yeCancel.addEventListener('click', function () { yardEntryZone = ''; render(); });
+          }
           // v31: 自由記入 (文 + 区画 -> yardadd の text として送る)
           var ytInput = bringEl.querySelector('[data-b-yardtext]');
           if (ytInput) {
@@ -5132,17 +5188,8 @@
               callRelay(pmStage, 'start', w);
             });
           });
-          // v31: 見出しバーのタップで工程カードを開閉する (選択は cardOpen に残す)
-          Array.prototype.forEach.call(cardsEl.querySelectorAll('[data-card-toggle]'), function (hd) {
-            hd.addEventListener('click', function () {
-              var code = hd.getAttribute('data-card-toggle');
-              var sec = hd.parentElement;
-              var body = sec ? sec.querySelector('.card-body') : null;
-              var nowCollapsed = body ? body.classList.contains('collapsed') : true;
-              cardOpen[code] = nowCollapsed;
-              render();
-            });
-          });
+          // v31/v33: 見出しバーのタップでカードを開閉する (選択は cardOpen に残す)
+          bindCardToggles(cardsEl);
           // 改造カード: ワークごとの完了ボタン (中継リストのそのワークを完了にする)
           var modDoneBtns = cardsEl.querySelectorAll('[data-mod-done]');
           Array.prototype.forEach.call(modDoneBtns, function (btn) {
