@@ -617,6 +617,7 @@
         -webkit-appearance: none; appearance: none;
       }
       .add-times { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+      .add-mode-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
       .add-field label { display: block; font-size: 13px; color: var(--ink-faint); font-weight: 700; margin-bottom: 4px; }
       .add-field input {
         width: 100%; min-height: 58px; background: var(--field);
@@ -1012,7 +1013,9 @@
         var reportChipsPending = false; // 今日の日報: 集計取得後にロールを出す予約
         var reportEndValue = null;    // 今日の日報: 選択した締め時刻 ('now' または 'HH:MM')
         var reportEndLabel = '';      // 今日の日報: 選択した締め時刻の表示名
-        var addForm = { station: '', model: '', gata: '', kubun: '―', kiban: '', start: '', end: '', proc: '' }; // 今日の日報: 押し忘れた記録の追加フォームの入力値 (再描画でも残す)
+        var addForm = { station: '', model: '', gata: '', kubun: '―', kiban: '', start: '', end: '', proc: '', mode: 'time', dur: '' }; // 今日の日報: 押し忘れた記録の追加フォームの入力値 (再描画でも残す)。v37: mode='dur' は「かかった時間（分）」方式
+        var reportSendConfirm = false; // v37: 日報PDFのメール送信の確認待ち (2回押し) か
+        var reportMailSent = false;    // v37: この内容で清野さんへ送信済みか (締め直し・追加で戻る)
         var addStatus = null;         // 今日の日報: 直近の追加結果 {ok, text} (集計を取り直してもカードに残す)
         var reportAddPending = null;  // 今日の日報: 集計未取得のまま「追加する」を押した時の送り待ち (集計取得後に締め済みでなければ送る)
         var freeProc = null;         // 自由記録: 選択中の工程チップ (未選択は null)
@@ -2434,7 +2437,7 @@
             }).join('') +
             '</select></div>' +
             '<div><label for="m-gata-' + stage.code + '">型式</label>' +
-            '<input id="m-gata-' + stage.code + '" data-manual="' + stage.code + '" data-field="gata" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="数字" value="' + esc(man.gata || '') + '"></div>' +
+            '<input id="m-gata-' + stage.code + '" data-manual="' + stage.code + '" data-field="gata" type="text" autocomplete="off" placeholder="英数字" value="' + esc(man.gata || '') + '"></div>' +
             '<div><label for="m-kubun-' + stage.code + '">区分</label>' +
             '<select id="m-kubun-' + stage.code + '" data-manual="' + stage.code + '" data-field="kubun">' +
             ['F', 'R', '―'].map(function (k) {
@@ -2442,7 +2445,7 @@
             }).join('') +
             '</select></div>' +
             '<div><label for="m-kiban-' + stage.code + '">機番</label>' +
-            '<input id="m-kiban-' + stage.code + '" data-manual="' + stage.code + '" data-field="kiban" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="数字" value="' + esc(man.kiban) + '"></div>' +
+            '<input id="m-kiban-' + stage.code + '" data-manual="' + stage.code + '" data-field="kiban" type="text" autocomplete="off" placeholder="英数字" value="' + esc(man.kiban) + '"></div>' +
             '</div>';
 
           // 2台目の入力欄は、台車ごと記録する工程 (エアブロー・塗装マスキング・
@@ -2458,7 +2461,7 @@
               '<div><label>機種</label>' +
               '<select disabled aria-label="2台目の機種"><option>HM</option></select></div>' +
               '<div><label for="m2-gata-' + stage.code + '">型式</label>' +
-              '<input id="m2-gata-' + stage.code + '" data-manual2="' + stage.code + '" data-field2="gata" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="数字" value="' + esc(man2v.gata || '') + '"></div>' +
+              '<input id="m2-gata-' + stage.code + '" data-manual2="' + stage.code + '" data-field2="gata" type="text" autocomplete="off" placeholder="英数字" value="' + esc(man2v.gata || '') + '"></div>' +
               '<div><label for="m2-kubun-' + stage.code + '">区分</label>' +
               '<select id="m2-kubun-' + stage.code + '" data-manual2="' + stage.code + '" data-field2="kubun">' +
               ['F', 'R', '―'].map(function (k) {
@@ -2466,7 +2469,7 @@
               }).join('') +
               '</select></div>' +
               '<div><label for="m2-kiban-' + stage.code + '">機番</label>' +
-              '<input id="m2-kiban-' + stage.code + '" data-manual2="' + stage.code + '" data-field2="kiban" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="数字" value="' + esc(man2v.kiban) + '"></div>' +
+              '<input id="m2-kiban-' + stage.code + '" data-manual2="' + stage.code + '" data-field2="kiban" type="text" autocomplete="off" placeholder="英数字" value="' + esc(man2v.kiban) + '"></div>' +
               '</div>';
           }
 
@@ -2790,7 +2793,7 @@
             }).join('') +
             '</select></div>' +
             '<div><label for="f-gata">型式</label>' +
-            '<input id="f-gata" data-fmanual="gata" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="数字"' + manDis + ' value="' + esc(man.gata || '') + '"></div>' +
+            '<input id="f-gata" data-fmanual="gata" type="text" autocomplete="off" placeholder="英数字"' + manDis + ' value="' + esc(man.gata || '') + '"></div>' +
             '<div><label for="f-kubun">区分</label>' +
             '<select id="f-kubun" data-fmanual="kubun"' + manDis + '>' +
             ['F', 'R', '―', 'F/R'].map(function (k) {
@@ -2798,7 +2801,7 @@
             }).join('') +
             '</select></div>' +
             '<div><label for="f-kiban">機番</label>' +
-            '<input id="f-kiban" data-fmanual="kiban" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="数字"' + manDis + ' value="' + esc(man.kiban) + '"></div>' +
+            '<input id="f-kiban" data-fmanual="kiban" type="text" autocomplete="off" placeholder="英数字"' + manDis + ' value="' + esc(man.kiban) + '"></div>' +
             '</div>';
 
           var fStartUi = actUi('free', 'start', ICONS.wrench + '開始');
@@ -3048,7 +3051,6 @@
             f.addEventListener(evt, function () {
               var field = f.getAttribute('data-fmanual');
               freeManual[field] = f.value.trim();
-              if (field === 'kiban' || field === 'gata') freeManual[field] = f.value.replace(/[^0-9]/g, '');
             });
           });
           var btns = freeEl.querySelectorAll('[data-f-act]');
@@ -3114,7 +3116,7 @@
             }).join('') +
             '</select></div>' +
             '<div><label for="q-gata">型式</label>' +
-            '<input id="q-gata" data-qmanual="gata" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="数字" value="' + esc(man.gata || '') + '"></div>' +
+            '<input id="q-gata" data-qmanual="gata" type="text" autocomplete="off" placeholder="英数字" value="' + esc(man.gata || '') + '"></div>' +
             '<div><label for="q-kubun">区分</label>' +
             '<select id="q-kubun" data-qmanual="kubun">' +
             ['F', 'R', '―'].map(function (k) {
@@ -3122,7 +3124,7 @@
             }).join('') +
             '</select></div>' +
             '<div><label for="q-kiban">機番</label>' +
-            '<input id="q-kiban" data-qmanual="kiban" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="数字" value="' + esc(man.kiban) + '"></div>' +
+            '<input id="q-kiban" data-qmanual="kiban" type="text" autocomplete="off" placeholder="英数字" value="' + esc(man.kiban) + '"></div>' +
             '</div>';
 
           // v29: HMセットは2台分まとめて登録できるようにする。搭載順は
@@ -3134,7 +3136,7 @@
               '<div><label>機種</label>' +
               '<select disabled aria-label="2台目の機種"><option>HM</option></select></div>' +
               '<div><label for="q2-gata">型式</label>' +
-              '<input id="q2-gata" data-qmanual2="gata" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="数字" value="' + esc(queueManual2.gata || '') + '"></div>' +
+              '<input id="q2-gata" data-qmanual2="gata" type="text" autocomplete="off" placeholder="英数字" value="' + esc(queueManual2.gata || '') + '"></div>' +
               '<div><label for="q2-kubun">区分</label>' +
               '<select id="q2-kubun" data-qmanual2="kubun">' +
               ['F', 'R', '―'].map(function (k) {
@@ -3142,7 +3144,7 @@
               }).join('') +
               '</select></div>' +
               '<div><label for="q2-kiban">機番</label>' +
-              '<input id="q2-kiban" data-qmanual2="kiban" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="数字" value="' + esc(queueManual2.kiban) + '"></div>' +
+              '<input id="q2-kiban" data-qmanual2="kiban" type="text" autocomplete="off" placeholder="英数字" value="' + esc(queueManual2.kiban) + '"></div>' +
               '</div>';
           }
 
@@ -3254,7 +3256,6 @@
             f.addEventListener(evt, function () {
               var field = f.getAttribute('data-qmanual2');
               queueManual2[field] = f.value.trim();
-              if (field === 'kiban' || field === 'gata') queueManual2[field] = f.value.replace(/[^0-9]/g, '');
               if (f.tagName === 'SELECT' || (field === 'kiban' && queueManual2[field].length >= 4) || (field === 'gata' && queueManual2[field].length >= 3)) {
                 render();
                 if (field === 'kiban' || field === 'gata') {
@@ -3271,7 +3272,6 @@
             f.addEventListener(evt, function () {
               var field = f.getAttribute('data-qmanual');
               queueManual[field] = f.value.trim();
-              if (field === 'kiban' || field === 'gata') queueManual[field] = f.value.replace(/[^0-9]/g, '');
               if (f.tagName === 'SELECT' || (field === 'kiban' && queueManual[field].length >= 4) || (field === 'gata' && queueManual[field].length >= 3)) {
                 render();
                 if (field === 'kiban' || field === 'gata') {
@@ -3565,11 +3565,11 @@
         // 区分 (例 R) と合わせて完成形 WA900R の表記になる。
         function bringFormWork() {
           var model = (bringForm.model || '') + (bringForm.gata || '');
-          return { model: model, kubun: bringForm.kubun || '―', kiban: (bringForm.kiban || '').replace(/[^0-9]/g, '') };
+          return { model: model, kubun: bringForm.kubun || '―', kiban: bringForm.kiban || '' };
         }
         function yardFormWork() {
           var model = (yardForm.model || '') + (yardForm.gata || '');
-          return { model: model, kubun: yardForm.kubun || '―', kiban: (yardForm.kiban || '').replace(/[^0-9]/g, '') };
+          return { model: model, kubun: yardForm.kubun || '―', kiban: yardForm.kiban || '' };
         }
 
         // 成功表示を始める (beginSuccess と同じ流儀。終わったら持込タブを読み直す)
@@ -3691,7 +3691,7 @@
             }).join('') +
             '</select></div>' +
             '<div><label for="b-gata">型式</label>' +
-            '<input id="b-gata" data-b-field="gata" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="数字" value="' + esc(bringForm.gata) + '"></div>' +
+            '<input id="b-gata" data-b-field="gata" type="text" autocomplete="off" placeholder="英数字" value="' + esc(bringForm.gata) + '"></div>' +
             '<div><label for="b-kubun">区分</label>' +
             '<select id="b-kubun" data-b-field="kubun">' +
             ['F', 'R', '―'].map(function (k) {
@@ -3699,7 +3699,7 @@
             }).join('') +
             '</select></div>' +
             '<div><label for="b-kiban">機番</label>' +
-            '<input id="b-kiban" data-b-field="kiban" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="数字" value="' + esc(bringForm.kiban) + '"></div>' +
+            '<input id="b-kiban" data-b-field="kiban" type="text" autocomplete="off" placeholder="英数字" value="' + esc(bringForm.kiban) + '"></div>' +
             '</div>';
           h += '<div class="manual-label">希望時刻</div>';
           h += bringWheelHtml('bringWheelScroll', 'bringWheelCurrent', 'data-b-time', bringTimeOptions(), bringForm.time);
@@ -3826,7 +3826,7 @@
               }).join('') +
               '</select></div>' +
               '<div><label for="y-gata">型式</label>' +
-              '<input id="y-gata" data-y-field="gata" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="数字" value="' + esc(yardForm.gata) + '"></div>' +
+              '<input id="y-gata" data-y-field="gata" type="text" autocomplete="off" placeholder="英数字" value="' + esc(yardForm.gata) + '"></div>' +
               '<div><label for="y-kubun">区分</label>' +
               '<select id="y-kubun" data-y-field="kubun">' +
               ['F', 'R', '―'].map(function (k) {
@@ -3834,7 +3834,7 @@
               }).join('') +
               '</select></div>' +
               '<div><label for="y-kiban">機番</label>' +
-              '<input id="y-kiban" data-y-field="kiban" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="数字" value="' + esc(yardForm.kiban) + '"></div>' +
+              '<input id="y-kiban" data-y-field="kiban" type="text" autocomplete="off" placeholder="英数字" value="' + esc(yardForm.kiban) + '"></div>' +
               '</div>';
             var yeUi = actUi('bring-yard', 'yardadd', '区画' + yardEntryZone + 'に置く');
             h += '<button type="button" class="btn btn-start' + yeUi.cls + '" data-b-yardentry-add="1"' + (yeUi.dis || dis) + '>' + yeUi.html + '</button>';
@@ -3918,17 +3918,12 @@
           if (!bringEl) return;
           bindCardToggles(bringEl);
           // フォームの入力: 入力中は再描画せず値だけ保持する (既存フォームと同じ流儀)。
-          // 型式・機番は手入力と同じく数字だけに絞る。
+          // 型式・機番は英数字もそのまま保持する (v37: 機番の英字対応)。
           Array.prototype.forEach.call(bringEl.querySelectorAll('[data-b-field]'), function (f) {
             var evt = f.tagName === 'SELECT' ? 'change' : 'input';
             f.addEventListener(evt, function () {
               var field = f.getAttribute('data-b-field');
-              if (field === 'kiban' || field === 'gata') {
-                bringForm[field] = f.value.replace(/[^0-9]/g, '');
-                if (f.value !== bringForm[field]) f.value = bringForm[field];
-              } else {
-                bringForm[field] = f.value;
-              }
+              bringForm[field] = f.value;
             });
           });
           // 希望時刻のロール
@@ -4036,12 +4031,7 @@
             var evt = f.tagName === 'SELECT' ? 'change' : 'input';
             f.addEventListener(evt, function () {
               var field = f.getAttribute('data-y-field');
-              if (field === 'kiban' || field === 'gata') {
-                yardForm[field] = f.value.replace(/[^0-9]/g, '');
-                if (f.value !== yardForm[field]) f.value = yardForm[field];
-              } else {
-                yardForm[field] = f.value;
-              }
+              yardForm[field] = f.value;
             });
           });
           // v33: 区画図のセルを押すと、その区画の入力パネルを開く (機種・型式・区分・機番)
@@ -4250,10 +4240,11 @@
         // 工程は表示ラベルからキーへ戻す (仕上げは枠の区別が付かないため fin1、
         // どの工程にも当たらない表示名は「その他」の作業名として扱う)。
         function fillAddFormWorkFields(it) {
+          addForm.mode = 'time'; addForm.dur = ''; // 確認リストからは時刻方式で入れる
           var key = '';
           REPORT_ADD_STATIONS.forEach(function (s) { if (s.label === it.station) key = s.key; });
           if (it.station === '仕上げ') key = 'fin1';
-          addForm.kiban = String(it.kiban || '').replace(/[^0-9]/g, '');
+          addForm.kiban = String(it.kiban || '');
           if (!key) {
             addForm.station = 'free';
             addForm.proc = String(it.station || '');
@@ -4266,7 +4257,7 @@
           var sm = splitModel(it.model || '');
           var fams = ['HD', 'HM', 'WA', 'WD', 'GD', 'WT', 'HS'];
           addForm.model = fams.indexOf(sm.kishu) >= 0 ? sm.kishu : '';
-          addForm.gata = String(sm.gata || '').replace(/[^0-9]/g, '');
+          addForm.gata = String(sm.gata || '');
           addForm.kubun = (it.kubun === 'F' || it.kubun === 'R') ? it.kubun : '―';
         }
 
@@ -4309,8 +4300,8 @@
             if (r.night) meta.push('<strong>夜勤</strong>');
             if (meta.length) h += '<div class="report-meta">' + meta.join(' ・ ') + '</div>';
 
-            // 確認リストは集計表示の上部へ (締め済みのときは追加できないので出さない)
-            if (!closed) h += renderReportChecks(r);
+            // 確認リストは集計表示の上部へ (v37: 締め済みでも、締め直しの参考に出す)
+            h += renderReportChecks(r);
 
             var rows = r.rows || [];
             if (rows.length) {
@@ -4367,7 +4358,7 @@
           // 締め時刻のロール: 「締める」1回目タップで表示する (まだ送信しない)。
           // 上下にスクロールして中央の枠に合わせた時刻が選択になる。
           // 先頭は「現在時刻」、続いて定時と15分刻みの時刻 (昼勤/夜勤で切り替え)。
-          if (r && reportChipsOpen && !closed) {
+          if (r && reportChipsOpen) {
             var wheelTimes = [{ value: 'now', label: '現在時刻', chip: '現在時刻' }].concat(reportEndTimes(!!r.night));
             var wheelSelLabel = reportEndLabel || '現在時刻';
             h += '<div class="cand-label">締める時刻</div>';
@@ -4390,28 +4381,38 @@
           }
 
           var getUi = actUi('report', 'get', '集計を見る');
-          var closeUi = actUi('report', 'close', reportConfirming ? (reportEndLabel + 'で締める') : '締める');
-          h += '<button type="button" class="btn btn-start' + getUi.cls + '" data-rep-act="get"' + (getUi.dis || dis || (closed ? ' disabled' : '')) + '>' + getUi.html + '</button>';
-          h += '<button type="button" class="btn btn-sub ' + (reportConfirming ? 'btn-int' : 'btn-fix') + closeUi.cls + '" data-rep-act="close"' + (closeUi.dis || dis || (closed ? ' disabled' : '')) + '>' + closeUi.html + '</button>';
+          var closeUi = actUi('report', 'close', reportConfirming ? (reportEndLabel + (closed ? 'で締め直す' : 'で締める')) : (closed ? '締め直す' : '締める'));
+          h += '<button type="button" class="btn btn-start' + getUi.cls + '" data-rep-act="get"' + (getUi.dis || dis) + '>' + getUi.html + '</button>';
+          h += '<button type="button" class="btn btn-sub ' + (reportConfirming ? 'btn-int' : 'btn-fix') + closeUi.cls + '" data-rep-act="close"' + (closeUi.dis || dis) + '>' + closeUi.html + '</button>';
           var printUi = actUi('report', 'pdf', '出力（PDF）');
           h += '<button type="button" class="btn btn-sub btn-done' + printUi.cls + '" data-rep-act="print"' + (printUi.dis || ((r && !isBusyKey('report')) ? '' : ' disabled')) + '>' + printUi.html + '</button>';
           if (reportPdfUrl) {
             h += '<a class="report-pdf-link" href="' + esc(reportPdfUrl) + '" target="_blank" rel="noopener">PDFを開く</a>';
           }
 
-          // 押し忘れた記録の追加: 締め済みの日報には付けない (追加できない)。
+          // v37: メール送信は締め・PDF生成とは分けた明示操作 (確認を1回挟む)
           if (closed) {
-            h += '<div class="report-none">締め済みのため、後からの追加はできません</div>';
-          } else {
-            h += renderReportAddForm(dis);
+            if (reportMailSent) {
+              h += '<div class="report-closed">清野さんへ送信済みです</div>';
+            } else {
+              var sendUi = actUi('report', 'send', reportSendConfirm ? '送信しますか？ もう一度押すと送信します' : '清野さんへ送信');
+              h += '<button type="button" class="btn btn-sub btn-done' + sendUi.cls + '" data-rep-act="send"' + (sendUi.dis || dis) + '>' + sendUi.html + '</button>';
+              h += '<div class="free-note">PDFの生成だけではメールは送られません。内容を確認してから送信してください</div>';
+            }
           }
+
+          // 押し忘れた記録の追加: v37 から締め済みでも追加でき、締め直して反映できる
+          if (closed) {
+            h += '<div class="free-note">締め済みですが、追加・修正して締め直すことができます</div>';
+          }
+          h += renderReportAddForm(dis);
           h += '</section>';
           return h;
         }
 
         // 押し忘れた記録の追加フォーム: 工程・機種・区分・機番・開始/終了時刻。
         // 機種・区分・機番の送り方は既存の手入力とまったく同じ形
-        // (機種は機種＋型式の結合、区分は F / R / ―、機番は数字だけ)。
+        // (機種は機種＋型式の結合、区分は F / R / ―、機番は英数字も可)。
         // 「その他」の時は機種欄の代わりに作業名を入れる。機番が分からない時は空欄のまま。
         function renderReportAddForm(dis) {
           var f = addForm;
@@ -4419,7 +4420,7 @@
           var fdis = dis || (busyAdd ? ' disabled' : '');
           var h = '<div class="add-form">';
           h += '<div class="add-title">押し忘れた記録の追加</div>';
-          h += '<div class="free-note">開始だけ・終了だけ・両方のどれでも追加できます。追加した分は集計に反映されます。</div>';
+          h += '<div class="free-note">開始だけ・終了だけ・両方のどれでも追加できます。追加した分は集計に反映されます。時刻が曖昧な時は「かかった時間で追加」が使えます。</div>';
           h += '<div class="manual-label">工程</div>';
           h += '<select id="add-station" class="add-select" data-add-field="station" aria-label="工程"' + fdis + '>' +
             '<option value="">選択</option>' +
@@ -4441,7 +4442,7 @@
               }).join('') +
               '</select></div>' +
               '<div><label for="add-gata">型式</label>' +
-              '<input id="add-gata" data-add-field="gata" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="数字" value="' + esc(f.gata || '') + '"' + fdis + '></div>' +
+              '<input id="add-gata" data-add-field="gata" type="text" autocomplete="off" placeholder="英数字" value="' + esc(f.gata || '') + '"' + fdis + '></div>' +
               '<div><label for="add-kubun">区分</label>' +
               '<select id="add-kubun" data-add-field="kubun" aria-label="区分"' + fdis + '>' +
               ['F', 'R', '―'].map(function (k) {
@@ -4449,17 +4450,33 @@
               }).join('') +
               '</select></div>' +
               '<div><label for="add-kiban">機番</label>' +
-              '<input id="add-kiban" data-add-field="kiban" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="数字" value="' + esc(f.kiban || '') + '"' + fdis + '></div>' +
+              '<input id="add-kiban" data-add-field="kiban" type="text" autocomplete="off" placeholder="英数字" value="' + esc(f.kiban || '') + '"' + fdis + '></div>' +
               '</div>';
             h += '<div class="free-note">機番が分からない時は空欄のままでよいです</div>';
           }
-          h += '<div class="manual-label">時刻</div>';
-          h += '<div class="add-times">' +
-            '<div class="add-field"><label for="add-start">開始</label>' +
-            '<input id="add-start" data-add-field="start" type="time" autocomplete="off" aria-label="開始時刻" value="' + esc(f.start || '') + '"' + fdis + '></div>' +
-            '<div class="add-field"><label for="add-end">終了</label>' +
-            '<input id="add-end" data-add-field="end" type="time" autocomplete="off" aria-label="終了時刻" value="' + esc(f.end || '') + '"' + fdis + '></div>' +
+          // v37: 時刻の入れ方は2通り。「時刻で追加」(開始/終了) と
+          // 「かかった時間で追加」(分数＋終了の目安。押し忘れの後付け用)
+          h += '<div class="manual-label">時刻の入れ方</div>';
+          h += '<div class="add-mode-row">' +
+            '<button type="button" class="cand-chip' + (f.mode !== 'dur' ? ' selected' : '') + '" data-add-mode="time"' + fdis + '>時刻で追加</button>' +
+            '<button type="button" class="cand-chip' + (f.mode === 'dur' ? ' selected' : '') + '" data-add-mode="dur"' + fdis + '>かかった時間で追加</button>' +
             '</div>';
+          if (f.mode === 'dur') {
+            h += '<div class="add-times">' +
+              '<div class="add-field"><label for="add-dur">かかった時間（分）</label>' +
+              '<input id="add-dur" data-add-field="dur" type="number" inputmode="numeric" min="1" max="960" autocomplete="off" aria-label="かかった時間（分）" value="' + esc(f.dur || '') + '"' + fdis + '></div>' +
+              '<div class="add-field"><label for="add-end">終了の目安（任意）</label>' +
+              '<input id="add-end" data-add-field="end" type="time" autocomplete="off" aria-label="終了の目安" value="' + esc(f.end || '') + '"' + fdis + '></div>' +
+              '</div>';
+            h += '<div class="free-note">終了の目安を空欄にすると、今の時刻を終了として計算します</div>';
+          } else {
+            h += '<div class="add-times">' +
+              '<div class="add-field"><label for="add-start">開始</label>' +
+              '<input id="add-start" data-add-field="start" type="time" autocomplete="off" aria-label="開始時刻" value="' + esc(f.start || '') + '"' + fdis + '></div>' +
+              '<div class="add-field"><label for="add-end">終了</label>' +
+              '<input id="add-end" data-add-field="end" type="time" autocomplete="off" aria-label="終了時刻" value="' + esc(f.end || '') + '"' + fdis + '></div>' +
+              '</div>';
+          }
           if (addStatus) {
             h += '<div class="add-status ' + (addStatus.ok ? 'ok' : 'err') + '">' + esc(addStatus.text) + '</div>';
           }
@@ -4475,6 +4492,35 @@
           if (!f.station) return { error: '工程を選んでください' };
           if (f.station === 'free' && !(f.proc || '').trim()) return { error: '作業名を入れてください' };
           if (f.station !== 'free' && f.station !== 'refill' && !f.model) return { error: '機種を選んでください' };
+          if (f.mode === 'dur') {
+            // v37: 「かかった時間（分）」方式。終了の目安は任意 (空欄なら中継が現在時刻を使う)
+            var durN = parseInt((f.dur || '').trim(), 10);
+            if (!durN || durN < 1 || durN > 960) return { error: 'かかった時間（分）を入れてください' };
+            var enD = (f.end || '').trim();
+            var nenD = '';
+            if (enD) {
+              var mD = /^(\d{1,2}):(\d{2})$/.exec(enD);
+              if (!mD || parseInt(mD[1], 10) > 23 || parseInt(mD[2], 10) > 59) return { error: '終了の目安は「時：分」で入れてください' };
+              nenD = pad2(parseInt(mD[1], 10)) + ':' + pad2(parseInt(mD[2], 10));
+            }
+            var isFreeD = f.station === 'free';
+            var pD = {
+              station: f.station,
+              model: (isFreeD || f.station === 'refill') ? '' : (f.model + (f.gata || '')),
+              kubun: f.kubun || '―',
+              kiban: (f.kiban || '').trim(),
+              start: '', end: nenD, dur: String(durN),
+              proc: isFreeD ? (f.proc || '').trim() : ''
+            };
+            var labelD = reportAddStationLabel(pD.station);
+            if (pD.model) labelD += ' ' + pD.model;
+            if (pD.kubun && pD.kubun !== '―') labelD += ' ' + pD.kubun;
+            if (pD.kiban) labelD += ' ' + pD.kiban;
+            if (pD.proc) labelD += ' ' + pD.proc;
+            labelD += ' 約' + durN + '分' + (nenD ? '（' + nenD + '終了）' : '');
+            pD.label = labelD;
+            return { payload: pD };
+          }
           var st = (f.start || '').trim(), en = (f.end || '').trim();
           if (!st && !en) return { error: '開始か終了の時刻を入れてください' };
           function norm(v) {
@@ -4492,7 +4538,7 @@
             station: f.station,
             model: (isFree || f.station === 'refill') ? '' : (f.model + (f.gata || '')),
             kubun: f.kubun || '―',
-            kiban: (f.kiban || '').replace(/[^0-9]/g, ''),
+            kiban: (f.kiban || '').trim(),
             start: nst, end: nen,
             proc: isFree ? (f.proc || '').trim() : ''
           };
@@ -4528,6 +4574,7 @@
           qs.set('kiban', p.kiban || '');
           if (p.start) qs.set('start', p.start);
           if (p.end) qs.set('end', p.end);
+          if (p.dur) qs.set('dur', p.dur);
           if (p.station === 'free') qs.set('proc', p.proc || '');
           jsonp(RELAY + (RELAY.indexOf('?') >= 0 ? '&' : '?') + qs.toString(), 20000,
             function (resp) {
@@ -4537,7 +4584,8 @@
                 reportData = resp.report;
                 reportError = false;
                 addStatus = { ok: true, text: '追加しました：' + p.label };
-                addForm.start = ''; addForm.end = ''; addForm.proc = ''; addForm.kiban = '';
+                addForm.start = ''; addForm.end = ''; addForm.proc = ''; addForm.kiban = ''; addForm.dur = '';
+                reportMailSent = false; reportSendConfirm = false; // v37: 内容が変わったので送信済みを戻す
                 vibrate('success');
                 flashSuccess('report');
                 beginSuccess('report-add', 'add');
@@ -4588,6 +4636,7 @@
                 reportError = false;
                 if (act === 'close') {
                   resetReportCloseState();
+                  reportMailSent = false; reportSendConfirm = false; // v37: 締め直したら送信済みを戻す
                   vibrate('done');
                   flashSuccess('report');
                   showToast('✓ 締めました ' + (resp.report.closeTime || nowHHMM()), false);
@@ -4599,18 +4648,13 @@
                   }
                   vibrate('success');
                 }
-                // 集計未取得のまま「追加する」を押していた場合: 締め済みなら送らず、
-                // そうでなければ送り待ちの追加を送る
+                // 集計未取得のまま「追加する」を押していた場合: 送り待ちの追加を送る
+                // (v37: 締め済みでも追加でき、後から締め直して反映する)
                 if (act === 'get' && reportAddPending) {
                   var pend = reportAddPending; reportAddPending = null;
-                  if (reportData.closed) {
-                    addStatus = { ok: false, text: '締め済みのため追加できませんでした' };
-                    vibrate('error');
-                  } else {
-                    render();
-                    callReportAdd(pend);
-                    return;
-                  }
+                  render();
+                  callReportAdd(pend);
+                  return;
                 }
                 render();
               } else {
@@ -4641,6 +4685,7 @@
         // 「出力（PDF）」: 中継 (st=report&act=pdf) にPDFを生成させ、
         // 返ってきた pdfUrl を新しいタブで開く。あわせてカード内に
         // 「PDFを開く」リンクを出す (ポップアップブロック時でも開ける)。
+        // v37: PDF生成だけではメールは送られない (送信は act=send の明示操作)。
         // 生成に失敗したらエラーを表示して再試行できるようにする。
         function requestReportPdf() {
           if (!canWrite || !reportData || isBusyKey('report')) return;
@@ -4677,6 +4722,43 @@
             });
         }
 
+        // v37: 「清野さんへ送信」: 中継 (st=report&act=send) でPDFを生成し、
+        // 清野さんへメール送信する。締め・PDF生成とは分けた明示操作で、
+        // ボタンの2回押し確認を経た時だけ呼ばれる。
+        function requestReportSend() {
+          if (!canWrite || !reportData || isBusyKey('report')) return;
+          sending['report'] = true;
+          pendingAct['report'] = 'send';
+          render();
+          var qs = new URLSearchParams();
+          qs.set('key', KEY);
+          qs.set('w', WORKER);
+          qs.set('st', 'report');
+          qs.set('act', 'send');
+          function sendFailed() {
+            sending['report'] = false;
+            delete pendingAct['report'];
+            vibrate('error');
+            showToast('送信できませんでした。もう一度押してください。', true);
+            render();
+          }
+          jsonp(RELAY + (RELAY.indexOf('?') >= 0 ? '&' : '?') + qs.toString(), 45000,
+            function (resp) {
+              if (resp && resp.ok && resp.sent) {
+                sending['report'] = false;
+                delete pendingAct['report'];
+                reportMailSent = true;
+                if (resp.pdfUrl) reportPdfUrl = String(resp.pdfUrl);
+                vibrate('success');
+                showToast('✓ 清野さんへ送信しました', false);
+                render();
+              } else {
+                sendFailed();
+              }
+            },
+            function () { sendFailed(); });
+        }
+
         function bindReportEvents() {
           if (!reportEl) return;
           // 締め時刻のロール: 中央の枠に来た時刻が選択になる。
@@ -4711,7 +4793,7 @@
             }
             var closeBtn = reportEl.querySelector('[data-rep-act="close"]');
             if (closeBtn && !isBusyKey('report')) {
-              closeBtn.textContent = lbl + 'で締める';
+              closeBtn.textContent = lbl + ((reportData && reportData.closed) ? 'で締め直す' : 'で締める');
               closeBtn.classList.remove('btn-fix');
               closeBtn.classList.add('btn-int');
             }
@@ -4758,9 +4840,15 @@
             var evt = f.tagName === 'SELECT' ? 'change' : 'input';
             f.addEventListener(evt, function () {
               var field = f.getAttribute('data-add-field');
-              if (field === 'kiban' || field === 'gata') addForm[field] = f.value.replace(/[^0-9]/g, '');
-              else addForm[field] = f.value;
+              addForm[field] = f.value;
               if (field === 'station') render();
+            });
+          });
+          // v37: 時刻の入れ方 (時刻/かかった時間) の切り替え
+          Array.prototype.forEach.call(reportEl.querySelectorAll('[data-add-mode]'), function (b) {
+            b.addEventListener('click', function () {
+              addForm.mode = b.getAttribute('data-add-mode') === 'dur' ? 'dur' : 'time';
+              render();
             });
           });
           // 確認リストの「追加する」: 対象を追加フォームへ入れて描き直し、
@@ -4802,6 +4890,7 @@
               var chk = reportData && reportData.checks;
               var it = chk && (chk.gaps || [])[parseInt(btn.getAttribute('data-chk-gap'), 10)];
               if (!it) return;
+              addForm.mode = 'time'; addForm.dur = '';
               addForm.start = it.start || '';
               addForm.end = it.end || '';
               addStatus = { ok: true, text: '確認リストから入れました。工程を選んで「追加する」を押してください' };
@@ -4823,11 +4912,8 @@
                 // 集計がまだ無い場合は、先に集計を読んで締め済みでないことを確かめてから送る
                 reportAddPending = chk.payload;
                 callReportRelay('get');
-              } else if (reportData.closed) {
-                addStatus = { ok: false, text: '締め済みのため追加できませんでした' };
-                vibrate('error');
-                render();
               } else {
+                // v37: 締め済みでも追加できる (後から締め直して反映する)
                 callReportAdd(chk.payload);
               }
             });
@@ -4859,6 +4945,15 @@
                 } else {
                   // 1回目: 時刻のロールを表示する (まだ送信しない)
                   openReportWheel();
+                  render();
+                }
+              } else if (act === 'send') {
+                // v37: 1回目で確認表示、2回目で送信する
+                if (reportSendConfirm) {
+                  reportSendConfirm = false;
+                  requestReportSend();
+                } else {
+                  reportSendConfirm = true;
                   render();
                 }
               } else if (act === 'print') {
@@ -4978,7 +5073,7 @@
             }).join('') +
             '</select></div>' +
             '<div><label for="p-gata">型式</label>' +
-            '<input id="p-gata" data-pmanual="gata" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="数字" value="' + esc(presetManual.gata || '') + '"></div>' +
+            '<input id="p-gata" data-pmanual="gata" type="text" autocomplete="off" placeholder="英数字" value="' + esc(presetManual.gata || '') + '"></div>' +
             '<div><label for="p-kubun">区分</label>' +
             '<select id="p-kubun" data-pmanual="kubun">' +
             ['F', 'R', '―'].map(function (k) {
@@ -4986,7 +5081,7 @@
             }).join('') +
             '</select></div>' +
             '<div><label for="p-kiban">機番</label>' +
-            '<input id="p-kiban" data-pmanual="kiban" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="数字" value="' + esc(presetManual.kiban) + '"></div>' +
+            '<input id="p-kiban" data-pmanual="kiban" type="text" autocomplete="off" placeholder="英数字" value="' + esc(presetManual.kiban) + '"></div>' +
             '</div>';
 
           // HMセットは2台分まとめて設定できるようにする (開始時に model2 として同梱して送る)
@@ -4996,7 +5091,7 @@
               '<div><label>機種</label>' +
               '<select disabled aria-label="2台目の機種"><option>HM</option></select></div>' +
               '<div><label for="p2-gata">型式</label>' +
-              '<input id="p2-gata" data-pmanual2="gata" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="数字" value="' + esc(presetManual2.gata || '') + '"></div>' +
+              '<input id="p2-gata" data-pmanual2="gata" type="text" autocomplete="off" placeholder="英数字" value="' + esc(presetManual2.gata || '') + '"></div>' +
               '<div><label for="p2-kubun">区分</label>' +
               '<select id="p2-kubun" data-pmanual2="kubun">' +
               ['F', 'R', '―'].map(function (k) {
@@ -5004,7 +5099,7 @@
               }).join('') +
               '</select></div>' +
               '<div><label for="p2-kiban">機番</label>' +
-              '<input id="p2-kiban" data-pmanual2="kiban" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="数字" value="' + esc(presetManual2.kiban) + '"></div>' +
+              '<input id="p2-kiban" data-pmanual2="kiban" type="text" autocomplete="off" placeholder="英数字" value="' + esc(presetManual2.kiban) + '"></div>' +
               '</div>';
           }
 
@@ -5071,7 +5166,6 @@
             f.addEventListener(evt, function () {
               var field = f.getAttribute('data-pmanual');
               presetManual[field] = f.value.trim();
-              if (field === 'kiban' || field === 'gata') presetManual[field] = f.value.replace(/[^0-9]/g, '');
               if (presetSel) presetSel = null;
               if (f.tagName === 'SELECT' || (field === 'kiban' && presetManual[field].length >= 4) || (field === 'gata' && presetManual[field].length >= 3)) {
                 render();
@@ -5089,7 +5183,6 @@
             f.addEventListener(evt, function () {
               var field = f.getAttribute('data-pmanual2');
               presetManual2[field] = f.value.trim();
-              if (field === 'kiban' || field === 'gata') presetManual2[field] = f.value.replace(/[^0-9]/g, '');
               if (presetSel) presetSel = null;
               if (f.tagName === 'SELECT' || (field === 'kiban' && presetManual2[field].length >= 4) || (field === 'gata' && presetManual2[field].length >= 3)) {
                 render();
@@ -5273,7 +5366,6 @@
               var field = f.getAttribute('data-field');
               if (!manual[code]) manual[code] = { model: '', gata: '', kubun: '―', kiban: '' };
               manual[code][field] = f.value.trim();
-              if (field === 'kiban' || field === 'gata') manual[code][field] = f.value.replace(/[^0-9]/g, '');
               // typing manual input cancels candidate selection
               if (selections[code] && selections[code].source === 'cand') delete selections[code];
               // re-render only when completeness may have changed the start button,
@@ -5296,7 +5388,6 @@
               var field = f.getAttribute('data-field2');
               if (!manual2[code]) manual2[code] = { gata: '', kubun: 'R', kiban: '' };
               manual2[code][field] = f.value.trim();
-              if (field === 'kiban' || field === 'gata') manual2[code][field] = f.value.replace(/[^0-9]/g, '');
               if (f.tagName === 'SELECT' || (field === 'kiban' && manual2[code][field].length >= 4) || (field === 'gata' && manual2[code][field].length >= 3)) {
                 render();
                 if (field === 'kiban' || field === 'gata') {
