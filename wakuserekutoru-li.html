@@ -1231,7 +1231,7 @@ function wmMount(root,worker,api,demo){
  function draw(){
   q=C.shift(worker,date,type,end);
   const r=C.calc(q,items);
-  let h='<div class="wm"><div class="wmTop"><b>WAKUMIRU</b><span>'+E(worker)+'　'+(demo?'練習用・通信なし':'確認用 v51')+'</span></div>';
+  let h='<div class="wm"><div class="wmTop"><b>WAKUMIRU</b><span>'+E(worker)+'　'+(demo?'練習用・通信なし':'確認用 v51B')+'</span></div>';
   h+='<h2>日報の整理</h2><p>この画面は下書きです。修正は画面を開いている間のみ有効です。正式な追加・締め・送信は下の従来の日報欄で行ってください。</p><div class="wmLine"><label>勤務開始日<input type="date" id="wd" value="'+date+'"></label><label>勤務<select id="wt"><option value="D">日勤</option><option value="N" '+(type==='N'?'selected':'')+'>夜勤</option></select></label><label>終業予定<input type="time" id="we" value="'+hm(end)+'"></label></div>';
   h+='<div class="wmLine">'+btn('定時','regular')+btn('−15分','minus')+btn('＋15分','plus')+btn('記録を取得','get','main')+'</div>';
   if(err)h+='<p class="warn" role="alert">'+E(err)+'</p>';
@@ -1305,6 +1305,17 @@ function wmMount(root,worker,api,demo){
  }
  root.addEventListener('click',e=>{let b=e.target.closest('[data-act]');if(b)try{action(b.dataset.act)}catch(x){alert(x.message)}});
  root.addEventListener('change',e=>{if(['wd','we','wt'].includes(e.target.id))try{action('change')}catch(x){issue(x.message)}});
+ root.loadReport=function(rep){
+  if(busy||editing||undo.length){issue('現在の確認用編集を保持しています。必要なら記録を取得し直してください。');return}
+  if(!rep||!/^20\d{2}-\d{2}-\d{2}$/.test(rep.date||''))return issue('勤務開始日を選び、記録を取得してください。');
+  const t=rep.night?'N':'D',d=rep.date;
+  let n=525;
+  if(rep.closed&&/^\d{2}:\d{2}$/.test(rep.closeTime||'')){
+   const m=C.minutes({hour:t==='N'?20:8},rep.closeTime);
+   if(m>0&&m<=960)n=m;
+  }
+  date=d;type=t;end=n;loaded=false;request('get');
+ };
  draw();if(demo)request('get')
 }
 
@@ -1313,7 +1324,7 @@ function wmMount(root,worker,api,demo){
  box.className='wm51enter';
  box.innerHTML='<summary>日報の整理　｜　タイムラインを見る</summary><div></div>';
  reportEl.before(box);
- box.addEventListener('toggle',function(){
+ function initTimeline(){
   if(!box.open||box.dataset.init)return;
   const C=wmCore();
   wmMount(box.querySelector('div'),WORKER,function(p,done){
@@ -1335,6 +1346,13 @@ function wmMount(root,worker,api,demo){
    },unavailable)
   },false);
   box.dataset.init='1'
+ }
+ box.addEventListener('toggle',initTimeline);
+ reportEl.addEventListener('wm-report-view',function(e){
+  box.open=true;initTimeline();
+  const pane=box.querySelector('div');
+  if(pane.loadReport)pane.loadReport(e.detail);
+  box.scrollIntoView({block:'start'});
  });
 })();
 
@@ -4590,7 +4608,7 @@ function wmMount(root,worker,api,demo){
             } else {
               var sendUi = actUi('report', 'send', reportSendConfirm ? '送信しますか？ もう一度押すと送信します' : '日報担当者へ送信');
               h += '<button type="button" class="btn btn-sub btn-done' + sendUi.cls + '" data-rep-act="send"' + (sendUi.dis || dis) + '>' + sendUi.html + '</button>';
-              h += '<div class="free-note">PDFの生成だけではメールは送られません。内容を確認してから送信してください</div>';
+              h += '<div class="free-note">従来様式のPDFを送信します（タイムラインは送信されません）。内容を確認してから送信してください</div>';
             }
           }
 
@@ -4807,7 +4825,7 @@ function wmMount(root,worker,api,demo){
         // 同じ流儀で actUi 経由のロック表示 (is-sending) になる。
         // act=close で endValue ('HH:MM') があれば end パラメータを付けて
         // 指定時刻で締める。'now' (ロールの現在時刻) の場合は付けない。
-        function callReportRelay(act, endValue) {
+        function callReportRelay(act, endValue, showTimeline) {
           if (!canWrite || isBusyKey('report')) return;
           // 集計を取り直す/締めると内容が変わるため、生成済みPDFのリンクは破棄する
           reportPdfUrl = null;
@@ -4850,6 +4868,7 @@ function wmMount(root,worker,api,demo){
                   return;
                 }
                 render();
+                if (showTimeline && act === 'get') reportEl.dispatchEvent(new CustomEvent('wm-report-view',{detail:reportData}));
               } else {
                 reportChipsPending = false;
                 if (reportAddPending) {
@@ -5117,7 +5136,7 @@ function wmMount(root,worker,api,demo){
               var act = btn.getAttribute('data-rep-act');
               if (act === 'get') {
                 resetReportCloseState();
-                callReportRelay('get');
+                callReportRelay('get',null,true);
               } else if (act === 'close') {
                 if (reportConfirming) {
                   // 2回目: ロールで選択した時刻で実際に締める
