@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="ja">
   <head>
+  <meta name="referrer" content="no-referrer">
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="dark" />
@@ -832,7 +833,8 @@
       }
 
     </style>
-  </head>
+  <style>.wm51enter{margin:14px 0;color:#193b4d;background:#f2f8fb;border-radius:13px}.wm51enter>summary{cursor:pointer;font-size:16px;font-weight:700;padding:16px;color:#075c58}.wm,.wm *{box-sizing:border-box}.wm{font:15px/1.55 system-ui,sans-serif;color:#153044;background:white;padding:18px;border-radius:18px;max-width:660px;margin:auto;text-align:left;box-shadow:0 5px 30px #12365216}.wmTop,.wmTotal,.wmLine{display:flex;justify-content:space-between;align-items:center;gap:6px}.wmTop{font-size:12px;color:#07675f}.wmTop b{letter-spacing:2px}.wm h2{font-size:22px;color:#153044;margin:9px 0}.wm label{display:block;font-size:12px;flex:1;min-width:0}.wm label:has(#wd){flex:1.65}.wm input,.wm select,.wm button{width:100%;min-width:0;font:inherit;font-size:14px;display:block;border:1px solid #adc1cb;border-radius:9px;background:white;color:#122f40;min-height:43px;padding:6px 4px;margin:4px 0;cursor:pointer}.wm button{font-weight:600}.wm .main{background:#08645f;color:white;border-color:#08645f}.wm .wmLine button{font-size:13px;flex:1}.wm .wmLine .main{flex:1.4}.wm .wmTotal{font-weight:bold;padding-top:9px}.wm .wmTotal b{font-size:24px}.wm small,.wmInfo,.wm p{font-size:13px;color:#455f6d}.wm p{margin:6px 0}.wm .wmInfo{margin:7px 0}.wm section{padding:12px;background:#eef5fa;border-radius:10px;margin:10px 0}.wm .candidate{background:#e5f5f2}.wm .warn,.wm .bad{background:#fff2cb;color:#674306;padding:9px;border-color:#dfb343}.wm .bad{background:#ffe4e4;color:#8c2020;border-color:#cb6868}.wm .wmBar{display:flex;overflow:hidden;border-radius:5px;margin:6px 0}.wm .wmBar button{border:0;border-right:1px solid white;border-radius:0;min-height:24px;margin:0;padding:0;background:#13887b}.wm .wmBar .srest{background:#c7d3d9}.wm .wmBar .sgap{background:#f5b42f}.wm .wmBar .soverlap{background:#ba3840}.wm summary{font-weight:bold;padding:11px 0;cursor:pointer;font-size:13px}.wm button:active{opacity:.65}.wm [role=alert]{white-space:pre-line}.wm button:focus-visible{outline:3px solid #008ac9}
+</style></head>
   <body>
     <div class="wrap">
       <header class="top">
@@ -878,13 +880,11 @@
       (function () {
         'use strict';
 
-        var SHEET_ID = '19ynCLcdM9WL8l0aKGczvLkvKMCwSfsdZoKNu2v3ENo0';
-        var SHEET_TAB = '現在状況';
-
         var params = new URLSearchParams(location.search);
         var WORKER = (params.get('w') || '').trim();
         var KEY = (params.get('key') || '').trim();
         var RELAY = (params.get('relay') || '').trim();
+        if(!/^https:\/\/script\.google\.com\/(?:a\/[^/?#]+\/)?macros\/(?:u\/\d+\/)?s\/[A-Za-z0-9_-]+\/exec(?:\?.*)?$/.test(RELAY)||!KEY||!/^K([1-9]|1[0-5])$/.test(WORKER))RELAY='';
         var canWrite = !!RELAY;
 
         // row = index in gviz rows array (sheet row N -> index N-1)
@@ -912,13 +912,7 @@
 
         // 共同作業者の候補 (K1〜K15)。開始フォームの小さい欄で自分以外を
         // チップ表示するときに使う。表示はコード＋短い名前 (名字)。
-        var WORKER_LIST = [
-          { code: 'K1', name: '藤沼' }, { code: 'K2', name: '三浦' }, { code: 'K3', name: '奥田' },
-          { code: 'K4', name: '西川' }, { code: 'K5', name: '岡崎' }, { code: 'K6', name: '松崎' },
-          { code: 'K7', name: '木村' }, { code: 'K8', name: '清野' }, { code: 'K9', name: '齋藤' },
-          { code: 'K10', name: '皆川' }, { code: 'K11', name: '一色' }, { code: 'K12', name: '山田' },
-          { code: 'K13', name: '関' }, { code: 'K14', name: '車田' }, { code: 'K15', name: '石崎' }
-        ];
+        var WORKER_LIST = Array.from({length:15},function(_,i){return {code:'K'+(i+1),name:i===7?'リーダー':''}});
 
         /* Original per-stage motifs (inline SVG, drawn for this page):
            tape   = masking-tape roll with a peeling strip (マスキング / 塗装マスキング)
@@ -1015,7 +1009,7 @@
         var reportEndLabel = '';      // 今日の日報: 選択した締め時刻の表示名
         var addForm = { station: '', model: '', gata: '', kubun: '―', kiban: '', start: '', end: '', proc: '', mode: 'time', dur: '' }; // 今日の日報: 押し忘れた記録の追加フォームの入力値 (再描画でも残す)。v37: mode='dur' は「かかった時間（分）」方式
         var reportSendConfirm = false; // v37: 日報PDFのメール送信の確認待ち (2回押し) か
-        var reportMailSent = false;    // v37: この内容で清野さんへ送信済みか (締め直し・追加で戻る)
+        var reportMailSent = false;    // v37: この内容で日報担当者へ送信済みか (締め直し・追加で戻る)
         var addStatus = null;         // 今日の日報: 直近の追加結果 {ok, text} (集計を取り直してもカードに残す)
         var reportAddPending = null;  // 今日の日報: 集計未取得のまま「追加する」を押した時の送り待ち (集計取得後に締め済みでなければ送る)
         var freeProc = null;         // 自由記録: 選択中の工程チップ (未選択は null)
@@ -1069,7 +1063,7 @@
         var notes = null;            // v27: リーダーからの連絡 (null=未取得 / 配列)。中継 st=note から取る
         var leadMsgs = null;         // v27: リーダー宛の伝言 (K8のページだけ取得。null=未取得 / 配列)
         var noteText = '';           // v27: 連絡の投稿欄に入力中の文字 (K8のみ)
-        var noteTo = 'all';          // v31: 連絡の宛先ベース (all / yamada / isshiki / pick)
+        var noteTo = 'all';          // v31: 連絡の宛先ベース (all / K12 / K11 / pick)
         var noteToWorker = '';       // v31: 個別宛先の作業者コード
         var noteExtra = {};          // v31: グループへの追加指定 (コード -> true)
         var cardOpen = {};           // v31: 工程カードの開閉 (コード -> true/false。未設定なら状態で自動)
@@ -1077,10 +1071,10 @@
         var yardTextZone = '';       // v31: ヤード自由記入の区画
         var yardEntryZone = '';      // v33: 区画図で入力パネルを開いている区画 ('' = 閉じている)
         // v31: 作業者の氏名 (中継 v28 の WORKER_NAMES と同じ)。連絡の送信者表示などに使う
-        var WORKER_NAMES = { K1: '藤沼貴史', K2: '三浦大樹', K3: '奥田成治', K4: '西川隆広', K5: '岡崎秀市', K6: '松崎大希', K7: '木村和寿', K8: '清野拓実', K9: '齋藤実', K10: '皆川寛樹', K11: '一色康平', K12: '山田颯斗', K13: '関恭吾', K14: '車田真司', K15: '石崎月都' };
-        var WORKER_SURNAMES = { K1: '藤沼', K2: '三浦', K3: '奥田', K4: '西川', K5: '岡崎', K6: '松崎', K7: '木村', K8: '清野', K9: '齋藤', K10: '皆川', K11: '一色', K12: '山田', K13: '関', K14: '車田', K15: '石崎' };
+        var WORKER_NAMES = {K8:'リーダー'};
+        var WORKER_SURNAMES = {K8:'リーダー'};
         var ALL_WORKERS = ['K1', 'K2', 'K3', 'K4', 'K5', 'K6', 'K7', 'K8', 'K9', 'K10', 'K11', 'K12', 'K13', 'K14', 'K15'];
-        var NOTE_GROUP_MEMBERS = { yamada: ['K2', 'K8', 'K9', 'K10', 'K12', 'K13'], isshiki: ['K4', 'K5', 'K6', 'K11', 'K14', 'K15'] };
+        var groupRoutes={}, NOTE_GROUP_MEMBERS={K12:[],K11:[]};
         function workerNameLabel(code) { return code + (WORKER_NAMES[code] ? ' ' + WORKER_NAMES[code] : ''); }
         function workerChipLabel(code) { return code + (WORKER_SURNAMES[code] ? ' ' + WORKER_SURNAMES[code] : ''); }
         var leadText = '';           // v27: 「リーダーへ連絡」欄に入力中の文字
@@ -1099,6 +1093,251 @@
         var bringEl = document.getElementById('bringArea');
         var freeEl = document.getElementById('freeArea');
         var reportEl = document.getElementById('reportArea');
+;(function(){
+// Worker's report, minute offsets from the selected shift start (JST).
+function wmCore(){
+ const columns=['マスキング','搭載','エアブロー','塗装マスキング','塗装','仕上げ','サブ組立','改造'],short=['M','のせ','A','PM','P','F','SA','改造'];
+ const esc=x=>String(x==null?'':x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ function check(ok,msg){if(!ok)throw Error(msg)}
+ const pad=n=>String(n).padStart(2,'0');
+ function shift(w,date,type,end){
+  check(/^K(?:[1-9]|1[0-5])$/.test(w)&&/^20\d\d-\d\d-\d\d$/.test(date)&&['D','N'].includes(type),'作業者・勤務開始日・日勤／夜勤を指定してください');
+  const night=type==='N',hour=night?20:8,start=Date.parse(date+'T'+hour.toString().padStart(2,'0')+':00:00+09:00');
+  check(isFinite(start)&&new Date(start+32400000).toISOString().slice(0,10)===date,'日付を確認してください');
+  check(Number.isInteger(end)&&end>0&&end<=960,'終了は勤務開始から16時間以内で指定してください');
+  const old=date<'2026-12-15'||date==='2026-12-15'&&!night;
+  const breaks=[[240,285],[525,old&&night?535:540]];
+  if(old)breaks.push([120,130],[420,430]);
+  return {w,date,type,night,start,hour,end,id:w+'_'+date+'_'+type,breaks,old}
+ }
+ function hm(q,m){if(m==null)return '未入力';let t=(q.hour*60+m)%1440;return pad(Math.floor(t/60))+':'+pad(t%60)}
+ function minutes(q,t){check(/^([01]\d|2[0-3]):[0-5]\d$/.test(t),'時刻を入力してください');return (Number(t.slice(0,2))*60+Number(t.slice(-2))-q.hour*60+1440)%1440}
+ function extract(q,events){
+  const open=new Map(),last=new Map(),list=[];
+  for(const e of events.slice().sort((a,b)=>a.m-b.m)){
+   const {m,name,act,model,part,num}=e;
+   if(!name||['乾燥炉','日報','メール'].includes(name)||['設定','設定取消','修正'].includes(act))continue;
+   const key=JSON.stringify([name,model,part,num]),prev=open.get(key);
+   const toggle=name==='塗料交換'&&act!=='開始'&&act!=='完了'&&act!=='取消';
+   const item={name,model,part,num,s:m,e:null};
+   if(act==='開始'||toggle&&!prev){if(prev){prev.item.repeats=(prev.item.repeats||0)+1;continue}open.set(key,{item,history:[],initial:m});continue}
+   if(act==='取消'){if(prev&&m-prev.initial<=10)open.delete(key);continue}
+   if(act==='中断'&&prev&&prev.item.s!==null){prev.history.push({...prev.item,e:m});prev.item.s=null;continue}
+   if(act==='再開'&&prev&&prev.item.s===null){prev.item.s=m;continue}
+   if(toggle||act==='完了'||act==='完了（自動）'){
+    if(prev){list.push(...prev.history);if(prev.item.s!==null)list.push({...prev.item,e:m});open.delete(key);last.set(key,m)}
+    else if(!last.has(key)||m-last.get(key)>3)list.push({...item,s:null,e:m})
+   }
+  }
+  for(const v of open.values()){
+   list.push(...v.history);
+   if(v.item.s!==null)list.push(v.item);
+   else list.push({...v.item,s:v.history[v.history.length-1].e,paused:true})
+  }
+  return list.filter(x=>x.s===null||x.e===null||x.e>=x.s)
+ }
+ function calc(q,items){
+  check(Array.isArray(items)&&items.length<=400,'記録件数を確認してください');
+  const cells=Array.from({length:q.end},(_,m)=>q.breaks.some(([a,b])=>m>=a&&m<b)?null:[]);
+  let issues=[],reason={},rows=[],others=[],labels=[],order=items.map((_,i)=>i).sort((i,j)=>(items[i].s??Infinity)-(items[j].s??Infinity));
+  for(const i of order){
+   const x=items[i],{s,e,name,model='',num='',part=''}=x;
+   check([name,model,num,part].every(t=>typeof t==='string'&&t.length<=64&&(t==='-'||!/^[=+@-]/.test(t)))&&name.trim(),'作業名と機種欄を確認してください');
+   if(x.repeats){issues.push(i);reason[i]='開始が複数回。時刻を確認して反映'}
+   if(!Number.isInteger(s)||!Number.isInteger(e)||s<0||e<=s||e>q.end){issues.push(i);reason[i]=s===null?'開始がありません':e===null?'終了がありません':s===e?'分単位で同時刻。時刻を修正または除外':'時間の範囲を確認';continue}
+   let n=0;
+   for(let t=s;t<e;t++)if(cells[t]){cells[t].push(i);n++}
+   if(!n){issues.push(i);reason[i]='休憩中の記録';continue}
+   let c=columns.indexOf(name==='塗装ブース'?'塗装':name==='載せ替え'?'搭載':name==='修正'?'仕上げ':name);
+   if(q.w==='K12'&&name==='エアブロー')c=-1;
+   if(c<0){
+    let ix=others.findIndex(r=>r.name===name);
+    if(ix<0)ix=others.push({name,n:0})-1;
+    others[ix].n+=n;labels[i]=['他',String(ix+1)];
+   }else{
+    if(!model.trim()||!num.trim()){issues.push(i);reason[i]='機種・機番を記入'}
+    let ix=rows.findIndex(r=>r.model===model&&r.num===num&&r.part===part);
+    if(ix<0)ix=rows.push({model,part,num,cols:Array(8).fill(0),n:0})-1;
+    rows[ix].cols[c]+=n;rows[ix].n+=n;labels[i]=[short[c],pad(ix+1)]
+   }
+  }
+  let runs=[],overlap=0,total=0,missing=0;
+  cells.forEach((v,m)=>{
+   let key=v===null?'rest':!v.length?'gap':v.length>1?'overlap':v[0];
+   if(v){total++;if(!v.length)missing++;else overlap+=v.length-1}
+   let last=runs[runs.length-1];
+   if(!last||last.key!==key)runs.push({key,s:m,e:m+1});else last.e++;
+  })
+  const sum=rs=>rs.reduce((t,x)=>t+x.n,0),work=sum(rows),other=sum(others);
+  check(total===work+other-overlap+missing,'検算不一致。確定できません');
+  const gaps=runs.filter(x=>x.key==='gap'),ready=total>0&&!issues.length&&!missing&&!overlap&&items.length>0;
+  return {rows,others,labels,issues:[...new Set(issues)],reason,runs,total,missing,overlap,work,other,gaps,ready}
+ }
+ return {columns,short,esc,check,shift,hm,minutes,extract,calc}
+}
+function wmPaper(q,r,v,draft,sample=false){
+ const C=wmCore(),E=C.esc,hm=t=>C.hm(q,t),mm=r.rows.length+r.others.length;
+ const rowh=Math.max(3.1,Math.min(12,104/(mm+1)));
+ const tone=['#c9e5ef','#ceeade','#fae6bb','#e2def6'];
+ let notes=[];
+ const bar=r.runs.map((x,i)=>{
+  const width=(x.e-x.s)/q.end*100;
+  let a=r.labels[x.key]||[{gap:'未記入',rest:'休憩',overlap:'重複'}[x.key],''];
+  let color=({gap:'#ffdf80',overlap:'#ffafa9',rest:'#e7eaec'})[x.key]||tone[i%4];
+  if(width<3.4){notes.push(hm(x.s)+' '+a.join(''));a=['','']}
+  return '<td style="background:'+color+';width:'+width+'%">'+a[0]+'<br>'+a[1]+'</td>'
+ }).join('');
+ return `<!doctype html><html lang="ja"><meta charset="utf-8"><style>
+ @page{size:A4 landscape;margin:7mm}*{box-sizing:border-box}body{font-family:sans-serif;margin:0;color:#102438;font-size:9pt}h1{font-size:15pt;margin:0 0 2mm}strong{float:right;font-size:10pt}table{border-collapse:collapse;width:100%;table-layout:fixed;font-size:${rowh<4.5?7:rowh>=10?11:9}pt;text-align:center}td,th{height:${rowh}mm;line-height:1.04;padding:0;border:0.45pt solid #82919c;overflow-wrap:anywhere}th{background:#e5eff4;color:#102438;height:7mm}h2{font-size:10pt;margin:2.2mm 0 1mm;border-left:3pt solid #068080;padding-left:2mm}small{display:block;font-size:7pt;line-height:1.15}table.b td{height:${mm<12?13:9.5}mm;font-size:${mm<12?9:7}pt;white-space:nowrap;overflow:hidden}footer{border-block:1px solid #143249;padding:2mm 1mm;margin-top:2mm;font-weight:bold;font-size:10pt}body{print-color-adjust:exact;-webkit-print-color-adjust:exact} @media screen {body{width:283mm;margin:7mm auto}}
+ </style><body><h1><strong>WAKUMIRU　${sample?"見本・架空データ":"確認用"}　${draft?'仮・提出不可':'確定　第'+v+'版'}</strong>工程別 作業時間記入表</h1>
+ 勤務開始日　${q.date}　　作業者　${E(q.w)}　　 ${q.night?'夜勤':'日勤'}　${hm(0)} 〜 ${q.hour*60+q.end>=1440?'翌':''}${hm(q.end)}　　 集計対象　${r.total}分　　 残業　${Math.max(0,r.total-(q.old?460:480))}分
+ <h2>作業タイムライン　<small style="display:inline">上段は工程、下段は明細番号。短い区間は帯の下に開始時刻を記載。</small></h2>
+ <table class="b"><tr>${bar}</tr></table>
+ <div style="height:4.5mm;position:relative;font-size:7pt">${Array.from({length:Math.ceil(q.end/60)},(_,i)=>i*60).filter(t=>q.end-t>25).map(t=>'<span style="position:absolute;left:'+t/q.end*100+'%">'+hm(t)+'</span>').join('')}<span style="float:right">${hm(q.end)}</span></div>
+ <small>${notes.join('　')}</small>
+ <h2>ワーク別の作業時間　${r.rows.length}件</h2><table><tr>${['No.','機種・型式','区分','機番',...C.columns,'計（分）'].map((s,i)=>'<th style="width:'+([4,12,5,9,8,6,8,10,6,7,9,8,8][i])+'%">'+s+'</th>').join('')}</tr>
+ ${r.rows.map((x,i)=>'<tr>'+[String(i+1).padStart(2,'0'),x.model,x.part,x.num,...x.cols,x.n].map(t=>'<td>'+E(t||'')+'</td>').join('')+'</tr>').join('')}</table>
+ <h2>その他作業　${r.others.length}件</h2><table>${r.others.map((x,i)=>'<tr><td style="width:10%">他 '+(i+1)+'</td><td style="width:70%;text-align:left;padding-left:2mm">'+E(x.name)+(mm<13?'<small>'+r.runs.filter(t=>r.labels[t.key]?.[0]==='他'&&r.labels[t.key][1]===String(i+1)).map(t=>hm(t.s)+'–'+hm(t.e)).join('　')+'</small>':'')+'</td><td>'+x.n+' 分</td></tr>').join('')}</table>
+ <footer>工程計 ${r.work}分　＋　その他 ${r.other}分　＝　記録計 ${r.work+r.other}分　　 未記入 ${r.missing}分　 重複 ${r.overlap}分　 要修正 ${r.issues.length}件</footer>
+ <small>${draft?'仮集計。未確定のため提出できません。':'本人確認済み。'}　休憩控除 ${q.end-r.total}分　｜　勤務ID　${q.id}</small></body></html>`
+}
+function wmMount(root,worker,api,demo){
+ const C=wmCore(),E=C.esc;
+ const now=new Date(Date.now()+32400000),hr=now.getUTCHours(),early=hr<8;
+ let date=demo?'2026-12-16':new Date(+now-(early?86400000:0)).toISOString().slice(0,10);
+ let type=early||hr>=20?'N':'D',end=525;
+ if(demo)type='D';
+ let later=[],q,items=[],base=[],ver=0,hash='',state='',sealed=false,loaded=false,err='',busy=false,editing=null,undo=[],changed=false;
+ const hm=m=>C.hm(q,m),copy=x=>JSON.parse(JSON.stringify(x));
+ function btn(text,action,k=''){return '<button type="button" class="'+k+'" data-act="'+action+'">'+E(text)+'</button>'}
+ function issue(s){err=s;draw();root.querySelector('[role=alert]')?.scrollIntoView({block:'nearest'})}
+ function patch(){
+  const a=[];for(let i=0;i<Math.max(items.length,base.length);i++)if(JSON.stringify(items[i])!==JSON.stringify(base[i]))a.push([i,items[i]||null]);return JSON.stringify(a)
+ }
+ function request(act,extra={}){
+  if(busy||act!=='get')return;
+  const p={w:worker,date,shift:type,duration:end,act,version:ver,hash,...extra};
+  if(encodeURIComponent(p.changes||'').length>6500&&api.jsonp)return issue('修正量が通信上限を超えました。印刷で控えを保存し、管理者に相談してください。');
+  busy=true;err='';draw();
+  api(p,result=>{
+   busy=false;
+   if(!result||!result.ok)return issue(String(result?.error||'通信を確認して再取得してください').replace(/^Error: /,''));
+   if(act==='send'){state='送信済み';draw();return}
+   const data=result.snap||result;
+   later=result.later||[];q=data.q;date=q.date;type=q.type;end=q.end;ver=result.version;state=result.state||'';hash=data.hash;sealed=!!result.snap;loaded=true;changed=!!result.changed;
+   base=copy(data.items);items=copy(base);undo=[];editing=null;draw()
+  })
+ }
+ function draw(){
+  q=C.shift(worker,date,type,end);
+  const r=C.calc(q,items);
+  let h='<div class="wm"><div class="wmTop"><b>WAKUMIRU</b><span>'+E(worker)+'　'+(demo?'練習用・通信なし':'確認用 v51')+'</span></div>';
+  h+='<h2>日報の整理</h2><p>この画面は下書きです。修正は画面を開いている間のみ有効です。正式な追加・締め・送信は下の従来の日報欄で行ってください。</p><div class="wmLine"><label>勤務開始日<input type="date" id="wd" value="'+date+'"></label><label>勤務<select id="wt"><option value="D">日勤</option><option value="N" '+(type==='N'?'selected':'')+'>夜勤</option></select></label><label>終業予定<input type="time" id="we" value="'+hm(end)+'"></label></div>';
+  h+='<div class="wmLine">'+btn('定時','regular')+btn('−15分','minus')+btn('＋15分','plus')+btn('記録を取得','get','main')+'</div>';
+  if(err)h+='<p class="warn" role="alert">'+E(err)+'</p>';
+  if(busy)h+='<p>処理中…</p>';
+  if(!loaded){root.innerHTML=h+'<p>開始日と終業予定を選び、記録を取得します。開始から48時間以内の勤務が対象です。早朝の夜勤は前日を選択してください。</p></div>';return}
+  const gaps=r.gaps.filter(g=>g.e-g.s<15),hard=r.issues.length||r.overlap;
+  const future=demo?0:Math.max(0,Math.ceil((q.start+q.end*60000-Date.now())/60000));
+  h+='<div class="wmInfo">'+hm(0)+' 〜 '+(q.hour*60+q.end>=1440?'翌':'')+hm(q.end)+'　'+(sealed?'確定 v'+ver+' '+E(state):'作業中')+'</div>';
+  if(later.length)h+='<p class="bad">終業後に '+later.length+' 件の記録があります（最初は '+hm(later[0])+'）。終業予定を見直してください。</p>';
+  if(!items.length)h+='<p class="warn">対象の作業がありません。勤務日・勤務区分をご確認ください。</p>';
+  if(changed)h+='<p class="warn">前の版から範囲または原記録が変わりました。再取得した作業と前回の手修正を照合してください。</p>';
+  h+='<div class="wmTotal">'+(sealed?'確認済み':r.ready?'下書き整理済み':'記録済み')+'<b>'+(r.work+r.other-r.overlap)+' <small>/ '+r.total+' 分</small></b></div>';
+  h+='<div class="wmBar">'+r.runs.map(g=>'<button title="'+hm(g.s)+'〜'+hm(g.e)+'" data-act="'+(g.key==='gap'?'gap'+g.s:g.key==='overlap'?'trouble':typeof g.key==='number'?'edit'+g.key:'rest')+'" class="s'+(typeof g.key==='number'?'ok':g.key)+'" style="width:'+100*(g.e-g.s)/end+'%"></button>').join('')+'</div>';
+  h+='<div class="wmInfo">未記入 '+r.missing+'分　 重複 '+r.overlap+'分　 要修正 '+r.issues.length+'件</div>';
+  if(future&&!sealed)h+='<p>終業前です。予定を含む仮集計です。実績は終業時に確認してください。</p>';
+  {
+   if(hard)h+='<p class="bad">赤い区間と未完了を修正してください。</p>';
+   r.issues.forEach(i=>h+=btn(r.reason[i]+'　'+items[i].name+' '+hm(items[i].s)+'〜'+hm(items[i].e),'edit'+i,'bad'));
+   r.runs.filter(g=>g.key==='overlap').forEach(g=>h+=btn('重複 '+hm(g.s)+'〜'+hm(g.e)+'　明細へ','trouble','bad'));
+   if(gaps.length)h+='<section class="candidate"><b>移動・段取り候補　'+gaps.length+'件 ／ '+gaps.reduce((a,x)=>a+x.e-x.s,0)+'分</b><p>'+gaps.map(g=>'<span style="white-space:nowrap">'+hm(g.s)+'–'+hm(g.e)+'</span>').join('　')+'</p>'+btn('全件を移動・段取りで承認','bulk','main')+'</section>';
+   r.gaps.filter(g=>g.e-g.s>=15).forEach(g=>h+=btn('未記入　'+hm(g.s)+'–'+hm(g.e)+'　'+(g.e-g.s)+'分　記入','gap'+g.s,'warn'));
+   if(gaps.length)h+='<details><summary>候補を個別に変更</summary>'+gaps.map(g=>btn(hm(g.s)+'〜'+hm(g.e),'gap'+g.s)).join('')+'</details>';
+   if(editing){
+    const x=editing.x;
+    h+='<section id="wmEdit"><b>作業を記入・修正</b><div class="wmLine"><label>開始<input id="ws" type="time" value="'+(x.s==null?'':hm(x.s))+'"></label><label>終了<input id="wf" type="time" value="'+(x.e==null?'':hm(x.e))+'"></label></div><label>工程・作業名<input id="wn" list="wl" value="'+E(x.name)+'"></label><datalist id="wl">'+C.columns.concat(['移動・段取り','応援','清掃','日報作成']).map(t=>'<option>'+t+'</option>').join('')+'</datalist><div class="wmLine">'+[['機種','model'],['区分','part'],['機番','num']].map(([l,k])=>'<label>'+l+'<input id="w'+k+'" value="'+E(x[k])+'"></label>').join('')+'</div><div class="wmLine">'+btn('反映','save','main')+btn('戻る','cancel')+(editing.i>=0?btn('除外','remove','bad'):'')+'</div></section>'
+   }
+   h+='<div class="wmLine">'+btn('作業を追加','add')+btn('確認用に印刷','print')+(undo.length?btn('元に戻す','undo'):'')+'</div>';
+   if(r.ready&&!editing&&!later.length)h+='<p>未記入・重複はありません。印刷は確認用です。</p>';
+   if(ver)h+=btn('保存済み第'+ver+'版を見る','read')
+  }
+  h+='<details id="wmList" '+(hard?'open':'')+'><summary>作業明細　'+items.length+'件　工程 '+r.work+'分 ／ その他 '+r.other+'分</summary>';
+  items.map((x,i)=>({x,i})).sort((a,b)=>a.x.s-b.x.s).forEach(({x,i})=>h+=btn(hm(x.s)+' – '+hm(x.e)+'　'+x.name+' '+(x.model||'')+' '+(x.num||''),'edit'+i));
+  root.innerHTML=h+'</details></div>'
+ }
+ function action(a){
+  if(busy||!a||a==='rest')return;
+  const r=C.calc(q,items);
+  if(['regular','plus','minus','get','change','read','rev'].includes(a)){
+   if((editing||undo.length)&&!confirm('未確定の変更を破棄しますか？'))return draw();
+   if(a==='read')return request('read');
+   let d=root.querySelector('#wd').value,t=root.querySelector('#wt').value;
+   let n=t!==type?end:a==='regular'?525:a==='plus'?(end===525?555:end+15):a==='minus'?(end<=555?525:end-15):C.minutes({...q,hour:t==='N'?20:8},root.querySelector('#we').value);
+   C.shift(worker,d,t,n);date=d;type=t;end=n;loaded=false;undo=[];editing=null;err='';
+   return a==='get'||a==='rev'?request('get'):draw()
+  }
+  if(a==='print'){
+   if(r.rows.length+r.others.length>32&&!confirm('明細が多いため印刷前にページ数を確認してください。続けますか？'))return;
+   const win=window.open('','_blank');if(!win)throw Error('印刷画面を開けません。ポップアップ設定を確認してください');
+   win.document.write(wmPaper(q,r,ver,!sealed,demo));win.document.close();win.focus();win.print();return
+  }
+  if(a==='trouble'){const l=root.querySelector('#wmList');l.open=true;l.scrollIntoView();return}
+  function fresh(g){return {name:g?'移動・段取り':'',s:g?g.s:null,e:g?g.e:null,model:'',num:'',part:''}}
+  if(a==='bulk'){
+   undo.push(copy(items));r.gaps.filter(g=>g.e-g.s<15).forEach(g=>items.push(fresh(g)));editing=null
+  }else if(a==='undo'){items=undo.pop();editing=null}
+  else if(a==='add'||a.startsWith('gap'))editing={i:-1,x:fresh(r.gaps.find(g=>'gap'+g.s===a))}
+  else if(a.startsWith('edit')){const i=+a.slice(4);editing={i,x:copy(items[i])}}
+  else if(a==='cancel')editing=null;
+  else if(a==='save'||a==='remove'){
+   let arr=copy(items),i=editing.i;
+   if(a==='remove'){if(!confirm('日報の計算から除外しますか？ 元のボタン記録は残ります。'))return;arr.splice(i,1)}
+   else{
+    const val=k=>root.querySelector('#w'+k).value.trim();
+    const x={s:C.minutes(q,val('s')),e:C.minutes(q,val('f')),name:val('n'),model:val('model'),part:val('part'),num:val('num')};
+    if(x.s>=x.e||x.e>end)throw Error('勤務内で開始・終了を指定してください');
+    arr[i<0?arr.length:i]=x;C.calc(q,arr)
+   }
+   undo.push(items);items=arr;editing=null
+  }
+  err='';draw();if(editing)root.querySelector('#wmEdit').scrollIntoView({block:'center'})
+ }
+ root.addEventListener('click',e=>{let b=e.target.closest('[data-act]');if(b)try{action(b.dataset.act)}catch(x){alert(x.message)}});
+ root.addEventListener('change',e=>{if(['wd','we','wt'].includes(e.target.id))try{action('change')}catch(x){issue(x.message)}});
+ draw();if(demo)request('get')
+}
+
+ if(!canWrite||!KEY||!/^K([1-9]|1[0-5])$/.test(WORKER)||!reportEl)return;
+ const box=document.createElement('details');
+ box.className='wm51enter';
+ box.innerHTML='<summary>日報の整理　｜　タイムラインを見る</summary><div></div>';
+ reportEl.before(box);
+ box.addEventListener('toggle',function(){
+  if(!box.open||box.dataset.init)return;
+  const C=wmCore();
+  wmMount(box.querySelector('div'),WORKER,function(p,done){
+   const qs=new URLSearchParams({key:KEY,w:WORKER,st:'wm51',act:'get',date:p.date,shift:p.shift});
+   const unavailable=()=>done({error:'タイムラインを取得できません。下の通常の日報欄は引き続き使えます。'});
+   jsonp(RELAY+(RELAY.includes('?')?'&':'?')+qs.toString(),25000,function(resp){
+    if(!resp||resp.wm!==51)return unavailable();
+    if(!resp.ok)return done({error:'勤務開始後48時間以内の勤務を選んでください。'});
+    let result;
+    try{
+     const q=C.shift(WORKER,p.date,p.shift,p.duration);
+     const raw=resp.events.map(([m,name,act,model='',part='',num=''])=>({m,name,act,model,part,num}));
+     const ev=raw.filter(x=>x.m<=q.end&&!(x.m===q.end&&x.act==='開始')&&!(x.m===0&&x.act==='完了'));
+     const later=raw.filter(x=>x.m<720&&(x.m>q.end||x.m===q.end&&x.act==='開始')).map(x=>x.m).sort((a,b)=>a-b);
+     const items=C.extract(q,ev);C.calc(q,items);
+     result={ok:true,items,q,later,version:0};
+    }catch(e){return done({error:'読み取れない記録があります。通常の日報欄を利用してください。'})}
+    done(result)
+   },unavailable)
+  },false);
+  box.dataset.init='1'
+ });
+})();
+
         var printEl = document.getElementById('printArea');
         var toastEl = document.getElementById('toast');
         var updatedEl = document.getElementById('updatedLabel');
@@ -1384,7 +1623,7 @@
         /* ---------- JSONP ---------- */
         function jsonp(url, timeoutMs, onOk, onErr) {
           var cbName = 'wsCb_' + (++jsonpSeq) + '_' + Date.now();
-          var script = document.createElement('script');
+          var script = document.createElement('script');script.referrerPolicy='no-referrer';
           var done = false;
           var timer = setTimeout(function () {
             if (done) return; done = true; cleanup();
@@ -1410,42 +1649,42 @@
         }
 
         /* ---------- sheet loading (gviz JSONP with responseHandler) ---------- */
+        var boardBusy51=false, reload51=false;
         function loadSheet() {
-          var cbName = 'wsSheet_' + (++jsonpSeq) + '_' + Date.now();
-          var script = document.createElement('script');
-          var done = false;
-          var timer = setTimeout(function () { fail('timeout'); }, 15000);
-          function cleanup() {
-            clearTimeout(timer);
-            try { delete window[cbName]; } catch (e) { window[cbName] = undefined; }
-            if (script.parentNode) script.parentNode.removeChild(script);
+          function showError(msg){
+            loadErrorEl.hidden=false; loadErrorEl.textContent=msg;
+            var lm=document.getElementById('loadingMsg');
+            if(lm&&!sheetRows)lm.textContent=msg;
           }
-          function fail() {
-            if (done) return; done = true; cleanup();
-            loadErrorEl.textContent = '読み込めませんでした。「更新」を押してください。';
-            loadErrorEl.hidden = false;
-            var lm = document.getElementById('loadingMsg');
-            if (lm && !sheetRows) lm.textContent = '読み込みに失敗しました。';
+          if(!canWrite){showError('作業者用QRコードから開いてください。');return;}
+          if(boardBusy51){reload51=true;return;}
+          boardBusy51=true;
+          var qs=new URLSearchParams({key:KEY,w:WORKER,st:'wmBoard',act:'get'});
+          function settle(){
+            boardBusy51=false;
+            if(reload51){reload51=false;setTimeout(loadSheet,100)}
           }
-          window[cbName] = function (data) {
-            if (done) return; done = true; cleanup();
-            try {
-              sheetRows = (data && data.table && data.table.rows) || [];
-              lastLoadedAt = new Date();
-              loadErrorEl.hidden = true;
-              updatedEl.textContent = '最終更新 ' + nowHHMM();
-              render();
-            } catch (e) { fail(); }
-          };
-          script.onerror = fail;
-          var tqx = 'out:json;responseHandler:' + cbName;
-          script.src = 'https://docs.google.com/spreadsheets/d/' + SHEET_ID +
-            '/gviz/tq?tqx=' + encodeURIComponent(tqx) +
-            '&sheet=' + encodeURIComponent(SHEET_TAB) +
-            '&headers=0&_=' + Date.now();
-          document.body.appendChild(script);
+          function fail(){showError('ボード未取得。作業者用QRと通信を確認し、更新してください。');settle()}
+          function rows(list){return list.map(function(row){return {c:row.map(function(v){return {v:v,f:v}})}})}
+          jsonp(RELAY+(RELAY.includes('?')?'&':'?')+qs.toString(),30000,function(d){
+            if(!d||!d.ok||!Array.isArray(d.board)||!d.names||!d.short||!d.names[WORKER])return fail();
+            try{
+              WORKER_NAMES=d.names; WORKER_SURNAMES=d.short;
+              WORKER_LIST.forEach(function(w){w.name=d.short[w.code]||''});
+              workerEl.textContent='作業者：'+workerNameLabel(WORKER);
+              ['K12','K11'].forEach(function(k){
+                var group=(d.groups||[]).find(function(g){return Array.isArray(g[1])&&g[1].includes(k)});
+                if(group){NOTE_GROUP_MEMBERS[k]=group[1];groupRoutes[k]=group[0]}
+              });
+              sheetRows=rows(d.board);
+              bringReq=d.bring?parseBringRows(rows(d.bring)):'missing';
+              bringYard=d.yard?parseYardRows(rows(d.yard)):'missing';
+              lastLoadedAt=new Date();loadErrorEl.hidden=true;
+              updatedEl.textContent='最終更新 '+nowHHMM();render()
+            }catch(e){showError('表示データを確認できません。更新してください。')}
+            finally{settle()}
+          },fail)
         }
-
         // 改造の「開いているワーク」一覧を中継 (st=mod&act=list) から取る。
         // ボード行は代表1台しか出ないため、複数台の表示はこのリストが正になる。
         // 取得に失敗したときは前回のリストを保持する (空にはしない)。
@@ -1576,9 +1815,9 @@
             h += '<div class="note-form"><input id="note-text" type="text" maxlength="200" autocomplete="off" placeholder="連絡を入力（200字まで）" aria-label="連絡" value="' + esc(noteText) + '"' + dis + '>' +
               '<button type="button" class="note-send" id="note-send"' + (dis || busyDis) + '>投稿</button></div>';
             h += '<div class="note-count">' + noteText.length + ' / 200字</div>';
-            // 宛先: 全員 / 山田グループ / 一色グループ / 個別。グループには追加指定もできる
+            // 宛先: 全員 / K12グループ / K11グループ / 個別。グループには追加指定もできる
             h += '<div class="to-row"><span class="to-label">宛先</span><span class="to-chips" role="group" aria-label="宛先">';
-            [['all', '全員'], ['yamada', '山田グループ'], ['isshiki', '一色グループ'], ['pick', '個別']].forEach(function (b) {
+            [['all', '全員'], ['K12', (WORKER_SURNAMES['K12']||'K12')+'グループ'], ['K11', (WORKER_SURNAMES['K11']||'K11')+'グループ'], ['pick', '個別']].forEach(function (b) {
               var sel = noteTo === b[0];
               h += '<button type="button" class="proc-chip' + (sel ? ' selected' : '') + '" data-note-to="' + b[0] + '" aria-pressed="' + (sel ? 'true' : 'false') + '"' + dis + '>' + b[1] + '</button>';
             });
@@ -1592,7 +1831,7 @@
               });
               h += '</span></div>';
             }
-            if (noteTo === 'yamada' || noteTo === 'isshiki') {
+            if (noteTo === 'K12' || noteTo === 'K11') {
               var members = NOTE_GROUP_MEMBERS[noteTo];
               h += '<div class="to-row"><span class="to-label">追加</span><span class="to-chips" role="group" aria-label="追加する人">';
               ALL_WORKERS.forEach(function (c) {
@@ -1626,8 +1865,9 @@
               if (noteTo === 'pick') {
                 if (!noteToWorker) { showToast('個別の宛先を選んでください。', true); return; }
                 to = noteToWorker;
-              } else if (noteTo === 'yamada' || noteTo === 'isshiki') {
-                to = noteTo;
+              } else if (noteTo === 'K12' || noteTo === 'K11') {
+                if(!groupRoutes[noteTo]){showToast('グループを取得中です。更新してください。',true);return;}
+                to = groupRoutes[noteTo];
                 extra = Object.keys(noteExtra).filter(function (c) { return noteExtra[c]; }).join(',');
               }
               callNoteRelay('note', 'add', { text: text.slice(0, 200), to: to, extra: extra }, 'note', '✓ 連絡を投稿しました', function () {
@@ -1681,7 +1921,7 @@
           }
           h += '<section class="card">';
           h += '<div class="card-head"><span class="stage-name">リーダーへ連絡</span></div>';
-          h += '<div class="free-note">リーダー（清野さん）へ伝えたいことを送れます。送った内容はリーダーだけが見ます。</div>';
+          h += '<div class="free-note">リーダー（K8）へ伝えたいことを送れます。送った内容はリーダーだけが見ます。</div>';
           h += '<div class="note-form"><input id="lead-text" type="text" maxlength="200" autocomplete="off" placeholder="リーダーへの伝言を入力（200字まで）" aria-label="リーダーへの伝言" value="' + esc(leadText) + '"' + dis + '>' +
             '<button type="button" class="note-send" id="lead-send"' + (dis || (isBusyKey('lead') ? ' disabled' : '')) + '>送る</button></div>';
           h += '<div class="note-count">' + leadText.length + ' / 200字</div>';
@@ -3320,36 +3560,6 @@
           return times[times.length - 1];
         }
 
-        // 任意タブの gviz 読み取り (loadSheet と同じ responseHandler 方式)。
-        // タブが無い・読めない場合は onErr へ回し、呼び出し側で「準備中」に倒す。
-        function loadGvizTab(tab, onOk, onErr) {
-          var cbName = 'wsTab_' + (++jsonpSeq) + '_' + Date.now();
-          var script = document.createElement('script');
-          var done = false;
-          var timer = setTimeout(function () { fail(); }, 15000);
-          function cleanup() {
-            clearTimeout(timer);
-            try { delete window[cbName]; } catch (e) { window[cbName] = undefined; }
-            if (script.parentNode) script.parentNode.removeChild(script);
-          }
-          function fail() {
-            if (done) return; done = true; cleanup();
-            onErr && onErr();
-          }
-          window[cbName] = function (data) {
-            if (done) return; done = true; cleanup();
-            if (!data || data.status === 'error' || !data.table || !data.table.rows) { onErr && onErr(); return; }
-            onOk && onOk(data.table.rows);
-          };
-          script.onerror = fail;
-          var tqx = 'out:json;responseHandler:' + cbName;
-          script.src = 'https://docs.google.com/spreadsheets/d/' + SHEET_ID +
-            '/gviz/tq?tqx=' + encodeURIComponent(tqx) +
-            '&sheet=' + encodeURIComponent(tab) +
-            '&headers=0&_=' + Date.now();
-          document.body.appendChild(script);
-        }
-
         // セルの日付を読む: gviz の Date(...) 形式と、表示形式 (2026/12/10 等) の両方に対応
         function parseDateParts(row, idx) {
           if (!row || !row.c || idx == null || idx < 0) return null;
@@ -3541,23 +3751,6 @@
           return list;
         }
 
-        function loadBringTabs() {
-          loadGvizTab('持込依頼', function (rows) {
-            bringReq = parseBringRows(rows);
-            render();
-          }, function () {
-            if (bringReq === null) bringReq = 'missing';
-            render();
-          });
-          loadGvizTab('ストックヤード', function (rows) {
-            bringYard = parseYardRows(rows);
-            render();
-          }, function () {
-            if (bringYard === null) bringYard = 'missing';
-            render();
-          });
-        }
-
         function bringWorkKey(w) {
           return 'bring:' + (w.model || '') + '|' + (w.kubun || '―') + '|' + (w.kiban || '');
         }
@@ -3579,7 +3772,7 @@
           successTimers[key] = setTimeout(function () {
             delete successState[key];
             delete successTimers[key];
-            loadBringTabs();
+            loadSheet();
             render();
           }, 1750);
         }
@@ -4393,9 +4586,9 @@
           // v37: メール送信は締め・PDF生成とは分けた明示操作 (確認を1回挟む)
           if (closed) {
             if (reportMailSent) {
-              h += '<div class="report-closed">清野さんへ送信済みです</div>';
+              h += '<div class="report-closed">日報担当者へ送信済みです</div>';
             } else {
-              var sendUi = actUi('report', 'send', reportSendConfirm ? '送信しますか？ もう一度押すと送信します' : '清野さんへ送信');
+              var sendUi = actUi('report', 'send', reportSendConfirm ? '送信しますか？ もう一度押すと送信します' : '日報担当者へ送信');
               h += '<button type="button" class="btn btn-sub btn-done' + sendUi.cls + '" data-rep-act="send"' + (sendUi.dis || dis) + '>' + sendUi.html + '</button>';
               h += '<div class="free-note">PDFの生成だけではメールは送られません。内容を確認してから送信してください</div>';
             }
@@ -4722,8 +4915,8 @@
             });
         }
 
-        // v37: 「清野さんへ送信」: 中継 (st=report&act=send) でPDFを生成し、
-        // 清野さんへメール送信する。締め・PDF生成とは分けた明示操作で、
+        // v37: 「日報担当者へ送信」: 中継 (st=report&act=send) でPDFを生成し、
+        // リーダー（K8）へメール送信する。締め・PDF生成とは分けた明示操作で、
         // ボタンの2回押し確認を経た時だけ呼ばれる。
         function requestReportSend() {
           if (!canWrite || !reportData || isBusyKey('report')) return;
@@ -4750,7 +4943,7 @@
                 reportMailSent = true;
                 if (resp.pdfUrl) reportPdfUrl = String(resp.pdfUrl);
                 vibrate('success');
-                showToast('✓ 清野さんへ送信しました', false);
+                showToast('✓ 日報担当者へ送信しました', false);
                 render();
               } else {
                 sendFailed();
@@ -5401,7 +5594,6 @@
 
         document.getElementById('refreshBtn').addEventListener('click', function () {
           loadSheet();
-          loadBringTabs();
           loadModWorks();
           loadNotes();
           loadLeadMsgs();
@@ -5409,13 +5601,11 @@
 
         render();
         loadSheet();
-        loadBringTabs();
         loadModWorks();
         loadNotes();
         loadLeadMsgs();
         setInterval(function () {
           loadSheet();
-          loadBringTabs();
           loadModWorks();
           loadNotes();
           loadLeadMsgs();
